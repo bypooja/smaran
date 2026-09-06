@@ -51,9 +51,8 @@ export default function OnboardingPage() {
   const languages = [
     { code: 'en', name: 'English', native: 'English', sample: 'Welcome to SMARAN. This is your peaceful daily memory sanctuary.' },
     { code: 'hi', name: 'Hindi', native: 'हिंदी', sample: 'स्मरण में आपका हार्दिक स्वागत है। यह आपका शांत और सुखद स्मृति धाम है।' },
-    { code: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ', sample: 'ಸ್ಮರಣ್‌ಗೆ ಸುಸ್ವಾಗತ. ಇದು ನಿಮ್ಮ ನೆಮ್ಮದಿಯ ದಿನನಿತ್ಯದ ನೆನಪಿನ ಆಶ್ರಯ.' },
-    { code: 'te', name: 'Telugu', native: 'తెలుగు', sample: 'స్మరణ్‌కు స్వాగతం. ఇది మీ ప్రశాంతమైన రోజువారీ జ్ఞాపకాల ఆలయం.' },
-    { code: 'ta', name: 'Tamil', native: 'தமிழ்', sample: 'ஸ்மரன் உங்களை அன்புடன் வரவேற்கிறது. இது உங்கள் மன அமைதிக்கான நினைவு இல்லம்.' },
+    { code: 'as', name: 'Assamese', native: 'অসমীয়া', sample: 'স্মৰণলৈ আপোনাক স্বাগতম। এইটো আপোনাৰ মন আৰু স্মৃতিৰ এক শান্ত আশ্ৰয়।' },
+    { code: 'bn', name: 'Bengali', native: 'বাংলা', sample: 'স্মরণে আপনাকে আন্তরিক স্বাগতম। এটি আপনার স্মৃতি ও মনের এক শান্ত আশ্রয়স্থল।' },
   ];
 
   const previewFontSizes = {

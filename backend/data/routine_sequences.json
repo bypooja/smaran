@@ -4,11 +4,11 @@
     "title": "Morning Routine",
     "language": "en",
     "steps": [
-      "Wake up in the morning",
-      "Brush teeth and wash face",
-      "Eat breakfast",
-      "Take morning medication",
-      "Sit in morning sunlight"
+      "Wake up peacefully in the morning",
+      "Morning tea and sacred prayers",
+      "Warm bath and fresh clothes",
+      "Healthy breakfast and morning medicine",
+      "Gentle courtyard walk in sunshine"
     ]
   },
   {
@@ -16,11 +16,35 @@
     "title": "Evening Routine",
     "language": "en",
     "steps": [
-      "Have evening tea",
-      "Turn on lights",
-      "Eat dinner",
-      "Brush teeth",
-      "Go to bed"
+      "Have evening tea and light snacks",
+      "Listen to calming music or bhajan",
+      "Eat warm dinner with family",
+      "Take evening medication with water",
+      "Prepare comfortably for restful sleep"
+    ]
+  },
+  {
+    "id": "morning_routine_hi",
+    "title": "सुबह की दिनचर्या",
+    "language": "hi",
+    "steps": [
+      "सुबह शांत मन से उठना",
+      "सुबह की चाय और पूजा-प्रार्थना",
+      "ताजगी भरा स्नान और स्वच्छ वस्त्र",
+      "पौष्टिक नाश्ता और सुबह की दवा",
+      "आंगन में सुखद सैर और धूप"
+    ]
+  },
+  {
+    "id": "evening_routine_hi",
+    "title": "शाम की दिनचर्या",
+    "language": "hi",
+    "steps": [
+      "शाम की चाय और हल्का नाश्ता",
+      "भजन या शांतिदायक संगीत सुनना",
+      "परिवार के साथ रात्रि भोजन",
+      "रात की दवा और एक गिलास पानी",
+      "समय पर विश्राम और सोने जाना"
     ]
   },
   {
@@ -28,11 +52,11 @@
     "title": "পুৱাৰ ৰুটিন",
     "language": "as",
     "steps": [
-      "পুৱা সাৰ পোৱা",
-      "দাঁত মজা আৰু মুখ ধোৱা",
-      "পুৱাৰ আহাৰ খোৱা",
-      "পুৱাৰ ঔষধ খোৱা",
-      "ৰ’দত বহা"
+      "পুৱা শান্তভাৱে সাৰ পোৱা",
+      "ৰাতিপুৱাৰ চাহ আৰু প্ৰাৰ্থনা",
+      "সতেজ স্নান আৰু পৰিষ্কাৰ কাপোৰ",
+      "পুষ্টিকৰ জলপান আৰু ঔষধ খোৱা",
+      "চোতালত ধীৰ খোজ আৰু ৰ’দ লোৱা"
     ]
   },
   {
@@ -40,11 +64,11 @@
     "title": "সন্ধিয়াৰ ৰুটিন",
     "language": "as",
     "steps": [
-      "সন্ধ্যাৰ চাহ",
-      "লাইট জ্বলোৱা",
-      "সন্ধিয়াৰ আহাৰ",
-      "দাঁত মজা",
-      "শুবলৈ যোৱা"
+      "সন্ধিয়াৰ চাহ আৰু জলপান",
+      "ভজন বা শান্ত সুৰ শুনা",
+      "পৰিয়ালৰ সৈতে নৈশ আহাৰ",
+      "সন্ধিয়াৰ ঔষধ খোৱা",
+      "আৰামেৰে শুবলৈ প্ৰস্তুত হোৱা"
     ]
   },
   {
@@ -52,11 +76,23 @@
     "title": "সকালের রুটিন",
     "language": "bn",
     "steps": [
-      "ঘুম থেকে ওঠা",
-      "দাঁত ব্রাশ করা",
-      "সকালের প্রাতরাশ খাওয়া",
-      "সকালের ওষুধ খাওয়া",
-      "রোদে বসা"
+      "সকালে শান্তভাবে ঘুম থেকে ওঠা",
+      "সকালের চা ও পূজা প্রার্থনা",
+      "সতেজ স্নান ও পরিষ্কার পোশাক",
+      "পুষ্টিকর প্রাতরাশ ও সকালের ওষুধ",
+      "উঠোনে মৃদু হাঁটা ও রোদ পোহানো"
+    ]
+  },
+  {
+    "id": "evening_routine_bn",
+    "title": "সন্ধ্যার রুটিন",
+    "language": "bn",
+    "steps": [
+      "সন্ধ্যার চা ও হালকা জলখাবার",
+      "ভজন বা শান্ত সঙ্গীত শোনা",
+      "পরিবারের সাথে রাতের খাবার",
+      "রাতের ওষুধ ও এক গ্লাস জল",
+      "শান্তিময় ঘুমের জন্য প্রস্তুত হওয়া"
     ]
   }
 ]

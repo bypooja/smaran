@@ -60,7 +60,7 @@ export default function PatientProfilePage() {
               <div>
                 <h2 className="text-lg sm:text-xl font-bold text-[#1E2A24]">{displayName}</h2>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <Badge variant="teal" size="sm">Patient ID: {user?.id || 'PAT-DB22D9'}</Badge>
+                  <Badge variant="teal" size="sm">Patient ID: {user?.id || 'PAT-RAMESH-101'}</Badge>
                   <Badge variant="peach" size="sm">Age {patientAge}</Badge>
                 </div>
               </div>

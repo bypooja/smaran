@@ -12,8 +12,20 @@ export function VoicePromptButton({
   variant = 'peach',
   className = '',
 }) {
-  const { speak, stopSpeaking } = useAccessibility();
+  const { speak, stopSpeaking, t } = useAccessibility();
   const [isPlaying, setIsPlaying] = useState(false);
+
+  // Automatically localize common button labels
+  let displayLabel = label;
+  if (label === 'Read Aloud') {
+    displayLabel = t('readAloud', {}, 'Read Aloud');
+  } else if (label === 'Read') {
+    displayLabel = t('read', {}, 'Read');
+  } else if (label === 'Listen') {
+    displayLabel = t('listen', {}, 'Listen');
+  } else if (label === 'Read Summary') {
+    displayLabel = t('readSummary', {}, 'Read Summary');
+  }
 
   const handleToggleSpeak = (e) => {
     e.stopPropagation();
@@ -23,8 +35,12 @@ export function VoicePromptButton({
       setIsPlaying(false);
     } else {
       setIsPlaying(true);
-      speak(text);
-      const duration = Math.max(2000, (text.split(' ').length / 2.5) * 1000);
+      speak(text, {
+        onEnd: () => setIsPlaying(false),
+      });
+      // Fallback timeout in case browser TTS event is delayed
+      const wordCount = (text || '').split(/\s+/).length;
+      const duration = Math.max(3000, (wordCount / 2) * 1000 + 2000);
       setTimeout(() => {
         setIsPlaying(false);
       }, duration);
@@ -56,7 +72,7 @@ export function VoicePromptButton({
       ) : (
         <VolumeHighIcon className="w-5 h-5 text-[#2D7A62]" />
       )}
-      <span>{isPlaying ? 'Listening...' : label}</span>
+      <span>{isPlaying ? t('listening', {}, 'Listening...') : displayLabel}</span>
     </button>
   );
 }

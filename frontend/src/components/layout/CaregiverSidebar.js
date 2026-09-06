@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { useAccessibility } from '@/context/AccessibilityContext';
 import {
   ChartBarIcon,
   SettingsIcon,
@@ -16,6 +17,10 @@ import {
   GameControllerIcon,
   CheckIcon,
   LogOutIcon,
+  ShieldCheckIcon,
+  HeartIcon,
+  PlusIcon,
+  CheckCircleIcon,
 } from '@/components/ui/Icons';
 import { Button, Card } from '@/components/ui/Button';
 import toast from 'react-hot-toast';
@@ -33,6 +38,7 @@ export function CaregiverSidebar({ children }) {
     logout,
     isPatient,
   } = useAuth();
+  const { language, setLanguage, t, supportedLanguages } = useAccessibility();
 
   const [patientDropdownOpen, setPatientDropdownOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -94,14 +100,14 @@ export function CaregiverSidebar({ children }) {
   };
 
   const navItems = [
-    { label: 'Overview', href: '/caregiver', icon: UserIcon },
-    { label: 'Cognitive Trends', href: '/caregiver/analytics', icon: ChartBarIcon },
-    { label: 'Game Config', href: '/caregiver/games-config', icon: GameControllerIcon },
-    { label: 'Family Photos', href: '/caregiver/family-photos', icon: PhotoAlbumIcon },
-    { label: 'Reminders & Meds', href: '/caregiver/reminders', icon: BellIcon },
-    { label: 'Clinical Reports', href: '/caregiver/reports', icon: FileTextIcon },
-    { label: 'Safety Alerts', href: '/caregiver/alerts', icon: AlertTriangleIcon },
-    { label: 'Portal Settings', href: '/caregiver/settings', icon: SettingsIcon },
+    { label: t('caregiverOverview', {}, 'Overview'), href: '/caregiver', icon: UserIcon },
+    { label: t('cognitiveTrends', {}, 'Cognitive Trends'), href: '/caregiver/analytics', icon: ChartBarIcon },
+    { label: t('gameConfig', {}, 'Game Config'), href: '/caregiver/games-config', icon: GameControllerIcon },
+    { label: t('familyAlbum', {}, 'Family Photos'), href: '/caregiver/family-photos', icon: PhotoAlbumIcon },
+    { label: t('reminders', {}, 'Reminders & Meds'), href: '/caregiver/reminders', icon: BellIcon },
+    { label: t('clinicalReports', {}, 'Clinical Reports'), href: '/caregiver/reports', icon: FileTextIcon },
+    { label: t('safetyAlerts', {}, 'Safety Alerts'), href: '/caregiver/alerts', icon: AlertTriangleIcon },
+    { label: t('settings', {}, 'Portal Settings'), href: '/caregiver/settings', icon: SettingsIcon },
   ];
 
   return (
@@ -238,7 +244,28 @@ export function CaregiverSidebar({ children }) {
 
         {/* Sidebar Footer Controls */}
         <div className="pt-3 border-t border-[#E2ECE7] space-y-2.5">
-          
+          {/* Language Switcher in Sidebar */}
+          <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-[#FAF9F7] border border-[#E2ECE7]">
+            <span className="text-[11px] font-bold text-[#5A6B62] flex items-center gap-1.5">
+              <span>🌐</span> {t('language', {}, 'Language')}
+            </span>
+            <select
+              value={language}
+              onChange={(e) => {
+                setLanguage(e.target.value);
+                const chosen = supportedLanguages.find((l) => l.code === e.target.value);
+                toast.success(`Language set to ${chosen?.native || e.target.value}`);
+              }}
+              className="px-2 py-1 rounded-lg border border-[#A8D7C4] bg-white text-[11px] font-bold text-[#1E5A47] focus:outline-none cursor-pointer"
+            >
+              {supportedLanguages.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.native}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* User Profile & Sign Out */}
           <div className="flex items-center justify-between p-2 rounded-xl bg-[#FAF9F7] border border-[#E2ECE7]">
             <div className="flex items-center gap-2 min-w-0">
@@ -466,17 +493,31 @@ export function CaregiverSidebar({ children }) {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-[#1E2A24] mb-1">4-Digit Senior PIN</label>
-                      <input
-                        type="text"
-                        maxLength={6}
-                        required
-                        value={newPatPin}
-                        onChange={(e) => setNewPatPin(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-xl border border-[#E2ECE7] focus:border-[#2D7A62] text-xs font-mono font-bold tracking-widest"
-                        placeholder="5678"
-                      />
+                      <label className="block text-xs font-bold text-[#1E2A24] mb-1">Language</label>
+                      <select
+                        value={newPatLang}
+                        onChange={(e) => setNewPatLang(e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#E2ECE7] focus:border-[#2D7A62] text-xs font-medium bg-white"
+                      >
+                        <option value="en">English</option>
+                        <option value="hi">हिंदी (Hindi)</option>
+                        <option value="as">অসমীয়া (Assamese)</option>
+                        <option value="bn">বাংলা (Bengali)</option>
+                      </select>
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#1E2A24] mb-1">4-Digit Senior PIN</label>
+                    <input
+                      type="text"
+                      maxLength={6}
+                      required
+                      value={newPatPin}
+                      onChange={(e) => setNewPatPin(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl border border-[#E2ECE7] focus:border-[#2D7A62] text-xs font-mono font-bold tracking-widest"
+                      placeholder="5678"
+                    />
                   </div>
                 </div>
               ) : (
@@ -489,7 +530,7 @@ export function CaregiverSidebar({ children }) {
                       value={existingPatId}
                       onChange={(e) => setExistingPatId(e.target.value.toUpperCase())}
                       className="w-full px-3 py-1.5 rounded-xl border border-[#E2ECE7] focus:border-[#2D7A62] text-xs font-mono font-bold"
-                      placeholder="e.g. PAT-102"
+                      placeholder="e.g. PAT-RAMESH-101"
                     />
                   </div>
                   <div>

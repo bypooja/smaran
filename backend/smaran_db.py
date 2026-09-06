@@ -73,7 +73,7 @@ def init_database():
     # Patients table
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS patients (
-        id TEXT PRIMARY KEY,
+        id TEXT PRIMARY KEY COLLATE NOCASE,
         name TEXT NOT NULL,
         age INTEGER,
         pin_hash TEXT NOT NULL,

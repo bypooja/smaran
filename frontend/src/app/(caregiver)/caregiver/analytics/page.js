@@ -35,7 +35,7 @@ export default function CaregiverAnalyticsPage() {
   const prevSessionsCount = useRef(0);
 
   const fetchAnalytics = useCallback(async (isManual = false) => {
-    const patientId = activePatient?.id || 'PAT-DB22D9';
+    const patientId = activePatient?.id || 'PAT-RAMESH-101';
     if (!patientId) return;
 
     if (isManual) setIsSyncing(true);

@@ -19,6 +19,7 @@ import {
   CheckCircleIcon,
 } from '@/components/ui/Icons';
 import { Button, Card } from '@/components/ui/Button';
+import { useAccessibility } from '@/context/AccessibilityContext';
 import toast from 'react-hot-toast';
 
 export function CaregiverHeader() {
@@ -34,9 +35,11 @@ export function CaregiverHeader() {
     logout,
     isPatient,
   } = useAuth();
+  const { language, setLanguage, t, supportedLanguages } = useAccessibility();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
 
   // Modal form state
   const [isExisting, setIsExisting] = useState(false);
@@ -95,14 +98,14 @@ export function CaregiverHeader() {
   };
 
   const navItems = [
-    { label: 'Overview', href: '/caregiver', icon: UserIcon },
-    { label: 'Cognitive Trends', href: '/caregiver/analytics', icon: ChartBarIcon },
-    { label: 'Game Config', href: '/caregiver/games-config', icon: GameControllerIcon },
-    { label: 'Family Photos', href: '/caregiver/family-photos', icon: PhotoAlbumIcon },
-    { label: 'Reminders & Meds', href: '/caregiver/reminders', icon: BellIcon },
-    { label: 'Clinical Reports', href: '/caregiver/reports', icon: FileTextIcon },
-    { label: 'Safety Alerts', href: '/caregiver/alerts', icon: AlertTriangleIcon },
-    { label: 'Settings', href: '/caregiver/settings', icon: SettingsIcon },
+    { label: t('caregiverOverview', {}, 'Overview'), href: '/caregiver', icon: UserIcon },
+    { label: t('cognitiveTrends', {}, 'Cognitive Trends'), href: '/caregiver/analytics', icon: ChartBarIcon },
+    { label: t('gameConfig', {}, 'Game Config'), href: '/caregiver/games-config', icon: GameControllerIcon },
+    { label: t('familyAlbum', {}, 'Family Photos'), href: '/caregiver/family-photos', icon: PhotoAlbumIcon },
+    { label: t('reminders', {}, 'Reminders & Meds'), href: '/caregiver/reminders', icon: BellIcon },
+    { label: t('clinicalReports', {}, 'Clinical Reports'), href: '/caregiver/reports', icon: FileTextIcon },
+    { label: t('safetyAlerts', {}, 'Safety Alerts'), href: '/caregiver/alerts', icon: AlertTriangleIcon },
+    { label: t('settings', {}, 'Settings'), href: '/caregiver/settings', icon: SettingsIcon },
   ];
 
   return (
@@ -197,7 +200,49 @@ export function CaregiverHeader() {
 
           {/* Quick Actions */}
           <div className="flex items-center gap-3">
-            
+            {/* Language Selector Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setLangMenuOpen(!langMenuOpen)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#A8D7C4] bg-[#EBF5F1] text-[#1E5A47] hover:bg-[#DDF0E7] text-xs font-bold transition-all cursor-pointer shadow-xs"
+                title={t('selectLanguage', {}, 'Select Language')}
+              >
+                <span className="text-xs">🌐</span>
+                <span>{supportedLanguages.find((l) => l.code === language)?.native || 'English'}</span>
+                <svg className={`w-3 h-3 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              {langMenuOpen && (
+                <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white shadow-2xl border-2 border-[#E2ECE7] p-2 z-50 animate-in fade-in zoom-in-95 space-y-1">
+                  <div className="px-2 py-1 text-[10px] font-bold text-[#5A6B62] uppercase tracking-wider">
+                    {t('selectLanguage', {}, 'Select Language')}
+                  </div>
+                  {supportedLanguages.map((langItem) => (
+                    <button
+                      key={langItem.code}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(langItem.code);
+                        setLangMenuOpen(false);
+                        toast.success(`Language set to ${langItem.native}`);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                        language === langItem.code
+                          ? 'bg-[#2D7A62] text-white shadow-xs'
+                          : 'text-[#1E2A24] hover:bg-[#EBF5F1]'
+                      }`}
+                    >
+                      <span>{langItem.native}</span>
+                      <span className="text-[10px] opacity-75 font-normal">({langItem.name})</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => {
@@ -206,7 +251,7 @@ export function CaregiverHeader() {
                 router.push('/login');
               }}
               className="p-2 rounded-xl text-[#5A6B62] hover:text-[#C62828] hover:bg-[#FFEBEE] transition-all"
-              title="Sign Out"
+              title={t('logout', {}, 'Sign Out')}
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -339,17 +384,31 @@ export function CaregiverHeader() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-[#1E2A24] mb-1">4-Digit Senior PIN</label>
-                      <input
-                        type="text"
-                        maxLength={6}
-                        required
-                        value={newPatPin}
-                        onChange={(e) => setNewPatPin(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-[#E2ECE7] focus:border-[#2D7A62] text-xs font-mono font-bold tracking-widest"
-                        placeholder="5678"
-                      />
+                      <label className="block text-xs font-bold text-[#1E2A24] mb-1">Language</label>
+                      <select
+                        value={newPatLang}
+                        onChange={(e) => setNewPatLang(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-[#E2ECE7] focus:border-[#2D7A62] text-xs font-medium bg-white"
+                      >
+                        <option value="en">English</option>
+                        <option value="hi">हिंदी (Hindi)</option>
+                        <option value="as">অসমীয়া (Assamese)</option>
+                        <option value="bn">বাংলা (Bengali)</option>
+                      </select>
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#1E2A24] mb-1">4-Digit Senior PIN</label>
+                    <input
+                      type="text"
+                      maxLength={6}
+                      required
+                      value={newPatPin}
+                      onChange={(e) => setNewPatPin(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E2ECE7] focus:border-[#2D7A62] text-xs font-mono font-bold tracking-widest"
+                      placeholder="5678"
+                    />
                   </div>
                 </div>
               ) : (
@@ -362,7 +421,7 @@ export function CaregiverHeader() {
                       value={existingPatId}
                       onChange={(e) => setExistingPatId(e.target.value.toUpperCase())}
                       className="w-full px-3 py-2 rounded-xl border border-[#E2ECE7] focus:border-[#2D7A62] text-xs font-mono font-bold"
-                      placeholder="e.g. PAT-102"
+                      placeholder="e.g. PAT-RAMESH-101"
                     />
                   </div>
                   <div>

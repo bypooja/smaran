@@ -15,7 +15,7 @@ import toast from 'react-hot-toast';
 export default function CaregiverReportsPage() {
   const { activePatient } = useAuth();
   const [patientStats, setPatientStats] = React.useState(null);
-  const patientId = activePatient?.id || 'PAT-DB22D9';
+  const patientId = activePatient?.id || 'PAT-RAMESH-101';
 
   const fetchReports = React.useCallback(() => {
     if (patientId) {

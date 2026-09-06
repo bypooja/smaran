@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useAccessibility } from '@/context/AccessibilityContext';
 import { smaranApi } from '@/lib/api';
+import { getPatternTapPads } from '@/lib/gameData';
 import Link from 'next/link';
 import { PatientHeader } from '@/components/layout/PatientHeader';
 import { Button, Card, Badge } from '@/components/ui/Button';
@@ -17,15 +19,9 @@ import {
 import { soundFX } from '@/lib/sound';
 import toast from 'react-hot-toast';
 
-const PADS = [
-  { id: 0, name: 'Emerald Chime', color: '#2D7A62', bg: '#EBF5F1', ring: '#2D7A62', freq: 440 },
-  { id: 1, name: 'Golden Amber', color: '#D97706', bg: '#FEF3C7', ring: '#D97706', freq: 523.25 },
-  { id: 2, name: 'Rose Lotus', color: '#E11D48', bg: '#FFE4E6', ring: '#E11D48', freq: 659.25 },
-  { id: 3, name: 'Sapphire Sky', color: '#2563EB', bg: '#DBEAFE', ring: '#2563EB', freq: 783.99 },
-];
-
 export default function PatternTapPage() {
   const { user } = useAuth();
+  const { language, t } = useAccessibility();
   const startTimeRef = useRef(Date.now());
   const [sequence, setSequence] = useState([0, 1, 0]);
   const [userStep, setUserStep] = useState(0);
@@ -34,6 +30,8 @@ export default function PatternTapPage() {
   const [round, setRound] = useState(1);
   const [isSuccess, setIsSuccess] = useState(false);
 
+  const pads = getPatternTapPads(language);
+
   const playPadTone = (padId) => {
     soundFX.init();
     if (!soundFX.ctx) return;
@@ -41,7 +39,7 @@ export default function PatternTapPage() {
       const osc = soundFX.ctx.createOscillator();
       const gain = soundFX.ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(PADS[padId].freq, soundFX.ctx.currentTime);
+      osc.frequency.setValueAtTime(pads[padId]?.freq || 440, soundFX.ctx.currentTime);
       gain.gain.setValueAtTime(0.2, soundFX.ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, soundFX.ctx.currentTime + 0.4);
       osc.connect(gain);
@@ -51,27 +49,31 @@ export default function PatternTapPage() {
     } catch (e) {}
   };
 
-  const playSequence = (seqToPlay = sequence) => {
-    setIsPlayingSeq(true);
-    setUserStep(0);
-    seqToPlay.forEach((padId, index) => {
-      setTimeout(() => {
-        setActivePad(padId);
-        playPadTone(padId);
+  const playSequence = useCallback(
+    (seqToPlay = sequence) => {
+      setIsPlayingSeq(true);
+      setUserStep(0);
+      seqToPlay.forEach((padId, index) => {
         setTimeout(() => {
-          setActivePad(null);
-        }, 400);
-
-        if (index === seqToPlay.length - 1) {
+          setActivePad(padId);
+          playPadTone(padId);
           setTimeout(() => {
-            setIsPlayingSeq(false);
-          }, 500);
-        }
-      }, index * 800 + 400);
-    });
-  };
+            setActivePad(null);
+          }, 400);
 
-  const startNewGame = () => {
+          if (index === seqToPlay.length - 1) {
+            setTimeout(() => {
+              setIsPlayingSeq(false);
+            }, 500);
+          }
+        }, index * 800 + 400);
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sequence, pads]
+  );
+
+  const startNewGame = useCallback(() => {
     const initial = [
       Math.floor(Math.random() * 4),
       Math.floor(Math.random() * 4),
@@ -81,10 +83,11 @@ export default function PatternTapPage() {
     setRound(1);
     setIsSuccess(false);
     setUserStep(0);
+    startTimeRef.current = Date.now();
     setTimeout(() => {
       playSequence(initial);
     }, 500);
-  };
+  }, [playSequence]);
 
   useEffect(() => {
     startNewGame();
@@ -105,46 +108,48 @@ export default function PatternTapPage() {
         soundFX.playSuccess();
         if (round >= 3) {
           setIsSuccess(true);
-          toast.success('Brilliant memory and rhythm!');
+          toast.success(t('harmonyAchieved', {}, 'Brilliant memory and rhythm!'));
           try {
-            const pid = user?.id || 'PAT-DB22D9';
+            const pid = user?.id || user?.patient_id || 'PAT-RAMESH-101';
             smaranApi.recordGameSession({
               patient_id: pid,
               game_type: 'pattern_tap',
               difficulty: 'easy',
               score: 95,
-              reaction_time_ms: 1100
+              reaction_time_ms: 1100,
             });
-            // 1. Update primary games dictionary for patient home page
+            // Update games dictionary for patient home page
             try {
               const gamesKey = `smaran_games_${pid}_${new Date().toDateString()}`;
               const prevGames = JSON.parse(localStorage.getItem(gamesKey) || '{}');
               prevGames['pattern-tap'] = { score: 95, isDone: true, completedAt: new Date().toISOString() };
               localStorage.setItem(gamesKey, JSON.stringify(prevGames));
             } catch (e) {}
-            // 2. Also set legacy activity key
-            const todayKey = `smaran_done_activity_${pid}_${new Date().toISOString().slice(0,10)}_pattern_tap`;
+            // Legacy activity key
+            const todayKey = `smaran_done_activity_${pid}_${new Date().toISOString().slice(0, 10)}_pattern_tap`;
             localStorage.setItem(todayKey, 'true');
-            // 3. Dispatch real-time events for other components and tabs
+            // Live storage event
             if (typeof window !== 'undefined') {
               window.dispatchEvent(new Event('storage'));
-              window.dispatchEvent(new CustomEvent('smaran_game_completed', {
-                detail: { gameId: 'pattern-tap', score: 95, patientId: pid }
-              }));
+              window.dispatchEvent(
+                new CustomEvent('smaran_game_completed', {
+                  detail: { gameId: 'pattern-tap', score: 95, patientId: pid },
+                })
+              );
             }
           } catch (e) {}
         } else {
-          toast.success(`Round ${round} completed!`);
+          toast.success(`${t('round', {}, 'Round')} ${round} ${t('completed', {}, 'completed')}!`);
           const nextSeq = [...sequence, Math.floor(Math.random() * 4)];
           setSequence(nextSeq);
-          setRound(r => r + 1);
+          setRound((r) => r + 1);
           setTimeout(() => {
             playSequence(nextSeq);
           }, 1000);
         }
       }
     } else {
-      toast('Let us hear that rhythm once more.');
+      toast(t('listenCarefully', {}, 'Let us hear that rhythm once more.'));
       setTimeout(() => {
         playSequence(sequence);
       }, 800);
@@ -156,55 +161,67 @@ export default function PatternTapPage() {
       <PatientHeader />
 
       <main className="flex-1 max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-28 md:pb-12 w-full space-y-4 sm:space-y-6 touch-pan-y">
-        {/* Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Link href="/patient" className="shrink-0">
               <Button size="sm" variant="outline" icon={ArrowLeftIcon} className="px-2.5 py-1.5">
-                Back
+                {t('back', {}, 'Back')}
               </Button>
             </Link>
             <div className="min-w-0">
               <h1 className="text-lg sm:text-2xl font-black text-[#1E2A24] font-outfit truncate">
-                Pattern Tap
+                {t('patternTapTitle', {}, 'Pattern Tap')}
               </h1>
-              <p className="text-[10px] sm:text-xs text-[#5A6B62] truncate">Tap the musical chimes in rhythm</p>
+              <p className="text-[10px] sm:text-xs text-[#5A6B62] truncate">
+                {t('patternTapSub', {}, 'Listen and repeat the chime rhythm')}
+              </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
             <VoicePromptButton
-              text="Pattern Tap Game. Watch the chime stones light up, then tap them in the same order."
-              label="Guide"
+              text={t(
+                'patternTapVoice',
+                {},
+                'Watch the chime stones light up in gentle rhythm, then tap them in the exact same sequence.'
+              )}
+              label={t('guide', {}, 'Guide')}
               size="sm"
             />
-            <Button size="sm" variant="peach" onClick={() => playSequence()} icon={PlayIcon} disabled={isPlayingSeq} className="px-2.5 py-1.5">
-              Replay
+            <Button
+              size="sm"
+              variant="peach"
+              onClick={() => playSequence()}
+              icon={PlayIcon}
+              disabled={isPlayingSeq}
+              className="px-2.5 py-1.5"
+            >
+              {t('replay', {}, 'Replay')}
             </Button>
             <Button size="sm" variant="outline" onClick={startNewGame} icon={RefreshCwIcon} className="px-2.5 py-1.5">
-              Reset
+              {t('reset', {}, 'Reset')}
             </Button>
           </div>
         </div>
 
-        {/* Status bar */}
+        {/* Status Bar */}
         <div className="bg-white rounded-xl p-2.5 sm:p-3.5 border border-[#E2ECE7] flex items-center justify-between shadow-2xs">
           <div className="flex items-center gap-3 text-xs sm:text-sm font-bold">
             <span className="text-[#2D7A62]">
-              Round: <span className="text-sm sm:text-base font-black">{round}</span> / 3
+              {t('roundOf', { round, total: 3 }, `Round ${round} of 3`)}
             </span>
             <span className="text-[#5A6B62] text-[11px] sm:text-xs">
-              Progress: {userStep} / {sequence.length} Taps
+              {userStep} / {sequence.length}
             </span>
           </div>
           <Badge variant={isPlayingSeq ? 'peach' : 'teal'} size="sm">
-            {isPlayingSeq ? 'Listening...' : 'Your Turn!'}
+            {isPlayingSeq ? t('listening', {}, 'Listening...') : t('yourTurnRhythm', {}, 'Your turn! Tap the rhythm')}
           </Badge>
         </div>
 
-        {/* 4 Chime Stones */}
+        {/* 4 Resonant Chime Pads */}
         <div className="grid grid-cols-2 gap-3 sm:gap-6 pt-2 touch-pan-y">
-          {PADS.map((pad) => {
+          {pads.map((pad) => {
             const isActive = activePad === pad.id;
             return (
               <button
@@ -247,21 +264,22 @@ export default function PatternTapPage() {
                 <TrophyIcon className="w-8 h-8 text-[#2E7D32]" />
               </div>
               <h3 className="text-xl sm:text-2xl font-extrabold text-[#1E2A24] font-outfit">
-                Exemplary Rhythm & Focus!
+                {t('harmonyAchieved', {}, 'Harmony Achieved!')}
               </h3>
               <p className="text-xs sm:text-sm text-[#5A6B62] leading-relaxed">
-                You successfully remembered all sequence steps with calm and steady reaction time.
+                {t(
+                  'patternTapCompletedDesc',
+                  {},
+                  'You reproduced all 3 musical rhythms flawlessly. Your focus is sharp!'
+                )}
               </p>
-              <div className="p-3 rounded-xl bg-[#FFF6EF] border border-[#F9C5A0] text-[#A75A24] text-xs font-bold">
-                Reaction Speed: 1.8s (Excellent)
-              </div>
               <div className="flex items-center gap-3 pt-2">
                 <Button size="md" fullWidth variant="outline" onClick={startNewGame}>
-                  Play Again
+                  {t('playAgain', {}, 'Play Again')}
                 </Button>
                 <Link href="/patient" className="w-full">
                   <Button size="md" fullWidth variant="primary">
-                    Sanctuary Hub
+                    {t('sanctuaryHome', {}, 'Sanctuary Home')}
                   </Button>
                 </Link>
               </div>

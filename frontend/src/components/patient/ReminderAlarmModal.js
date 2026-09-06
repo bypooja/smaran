@@ -25,7 +25,7 @@ export function ReminderAlarmModal() {
 
   // Fetch active reminders for current patient
   useEffect(() => {
-    const patientId = user?.id || 'PAT-DB22D9';
+    const patientId = user?.id || 'PAT-RAMESH-101';
     smaranApi.getPatientReminders(patientId)
       .then((res) => {
         const list = res?.reminders || [];
@@ -33,6 +33,19 @@ export function ReminderAlarmModal() {
       })
       .catch(() => setReminders([]));
   }, [user?.id]);
+
+  const triggerAlarm = React.useCallback((rem) => {
+    setActiveReminder(rem);
+    try {
+      soundFX.playSuccess();
+    } catch (e) {}
+
+    // Read aloud automatically
+    const readText = rem.voice_prompt || rem.voicePrompt || `Attention dear, it is ${rem.time_str || rem.time}. Time for ${rem.title}.`;
+    setTimeout(() => {
+      speak(readText);
+    }, 400);
+  }, [speak]);
 
   // Listen for manual trigger events (e.g. Test Alarm button)
   useEffect(() => {
@@ -44,7 +57,7 @@ export function ReminderAlarmModal() {
     };
     window.addEventListener('smaran_trigger_alarm', handleManualTrigger);
     return () => window.removeEventListener('smaran_trigger_alarm', handleManualTrigger);
-  }, []);
+  }, [triggerAlarm]);
 
   // Parse time string like "08:00 PM", "10:45 PM", "10:50 PM", "22:50" to 24h {hour, minute}
   const parseTimeString = (timeStr) => {
@@ -63,19 +76,6 @@ export function ReminderAlarmModal() {
     if (isAM && h === 12) h = 0;
 
     return { hour: h, minute: m };
-  };
-
-  const triggerAlarm = (rem) => {
-    setActiveReminder(rem);
-    try {
-      soundFX.playSuccess();
-    } catch (e) {}
-
-    // Read aloud automatically
-    const readText = rem.voice_prompt || rem.voicePrompt || `Attention dear, it is ${rem.time_str || rem.time}. Time for ${rem.title}.`;
-    setTimeout(() => {
-      speak(readText);
-    }, 400);
   };
 
   // Periodic clock check (every 5 seconds)

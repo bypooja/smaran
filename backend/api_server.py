@@ -10,6 +10,8 @@ and production JWT Authentication + RBAC Multi-Patient Database Architecture.
 
 import os
 import secrets
+import re
+import random
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel
 
@@ -192,13 +194,43 @@ if FASTAPI_AVAILABLE:
     def health_check():
         return {"status": "healthy", "service": "smaran-backend"}
 
+    # --- Patient ID Generation Helper ---
+    def generate_patient_id(name: Optional[str] = None, cursor=None) -> str:
+        """
+        Generates a clean, simple, human-friendly patient ID in the format:
+        PAT-<NAME>-<RANDOM_NUMBER> (e.g. PAT-RAMESH-102, PAT-ANITA-485).
+        Replaces complex hex IDs with easy-to-remember formats for seniors & caregivers.
+        Ensures uniqueness in the database if cursor is provided.
+        """
+        raw_name = ""
+        if name and isinstance(name, str) and name.strip():
+            first_word = name.strip().split()[0]
+            raw_name = re.sub(r'[^a-zA-Z0-9]', '', first_word)
+
+        if not raw_name:
+            raw_name = "PATIENT"
+
+        clean_name = raw_name[:8].upper()
+
+        for _ in range(30):
+            rand_num = random.randint(100, 999)
+            candidate = f"PAT-{clean_name}-{rand_num}"
+            if cursor is not None:
+                cursor.execute("SELECT 1 FROM patients WHERE UPPER(id) = ?", (candidate,))
+                if not cursor.fetchone():
+                    return candidate
+            else:
+                return candidate
+
+        return f"PAT-{clean_name}-{random.randint(1000, 9999)}"
+
     # --- Authentication Endpoints ---
     @app.post("/api/v1/auth/patient/register")
     def register_patient_self(req: PatientRegisterRequest):
         conn = smaran_db.get_db_connection()
         cursor = conn.cursor()
 
-        pat_id = "PAT-" + secrets.token_hex(3).upper()
+        pat_id = generate_patient_id(req.name, cursor)
         pin_to_use = req.pin.strip() if req.pin else str(secrets.randbelow(9000) + 1000)
         pin_hash, pin_salt = smaran_db.hash_secret(pin_to_use)
 
@@ -280,8 +312,8 @@ if FASTAPI_AVAILABLE:
             if req.is_patient_registered:
                 # Link existing patient
                 cursor.execute(
-                    "SELECT id, name, age, pin_hash, salt, primary_language, cognitive_stage, diopter, streak_days FROM patients WHERE id = ?",
-                    (req.existing_patient_id.strip(),)
+                    "SELECT id, name, age, pin_hash, salt, primary_language, cognitive_stage, diopter, streak_days FROM patients WHERE UPPER(id) = ?",
+                    (req.existing_patient_id.strip().upper(),)
                 )
                 pat = cursor.fetchone()
                 if not pat:
@@ -316,7 +348,7 @@ if FASTAPI_AVAILABLE:
                 }
             else:
                 # Create brand new patient
-                pat_id = "PAT-" + secrets.token_hex(3).upper()
+                pat_id = generate_patient_id(req.patient_name, cursor)
                 pin_to_use = req.patient_pin.strip() if req.patient_pin else str(secrets.randbelow(9000) + 1000)
                 pin_hash, pin_salt = smaran_db.hash_secret(pin_to_use)
 
@@ -450,7 +482,7 @@ if FASTAPI_AVAILABLE:
 
         pat_id = req.patient_id.strip().upper()
         cursor.execute(
-            "SELECT id, name, age, pin_hash, salt, primary_language, cognitive_stage, diopter, streak_days FROM patients WHERE id = ?",
+            "SELECT id, name, age, pin_hash, salt, primary_language, cognitive_stage, diopter, streak_days FROM patients WHERE UPPER(id) = ?",
             (pat_id,)
         )
         pat = cursor.fetchone()
@@ -530,7 +562,7 @@ if FASTAPI_AVAILABLE:
                 raise HTTPException(status_code=400, detail="Existing Patient ID and PIN are required.")
 
             cursor.execute(
-                "SELECT id, name, age, pin_hash, salt, primary_language, cognitive_stage, diopter, streak_days FROM patients WHERE id = ?",
+                "SELECT id, name, age, pin_hash, salt, primary_language, cognitive_stage, diopter, streak_days FROM patients WHERE UPPER(id) = ?",
                 (req.existing_patient_id.strip().upper(),)
             )
             pat = cursor.fetchone()
@@ -553,7 +585,7 @@ if FASTAPI_AVAILABLE:
             patient_creds = None
         else:
             # Create new patient
-            pat_id = "PAT-" + secrets.token_hex(3).upper()
+            pat_id = generate_patient_id(req.patient_name, cursor)
             pin_to_use = req.patient_pin.strip() if req.patient_pin else str(secrets.randbelow(9000) + 1000)
             pin_hash, pin_salt = smaran_db.hash_secret(pin_to_use)
 
@@ -629,7 +661,7 @@ if FASTAPI_AVAILABLE:
             # If caregiver is linked, proceed. If link table empty or linking pending, allow query for existing patient
 
         cursor.execute(
-            "SELECT id, name, age, primary_language, cognitive_stage, diopter, streak_days, created_at FROM patients WHERE id = ?",
+            "SELECT id, name, age, primary_language, cognitive_stage, diopter, streak_days, created_at FROM patients WHERE UPPER(id) = ?",
             (patient_id.upper(),)
         )
         pat = cursor.fetchone()
@@ -732,7 +764,7 @@ if FASTAPI_AVAILABLE:
         conn = smaran_db.get_db_connection()
         cursor = conn.cursor()
 
-        cursor.execute("SELECT id, streak_days FROM patients WHERE id = ?", (req.patient_id.upper(),))
+        cursor.execute("SELECT id, streak_days FROM patients WHERE UPPER(id) = ?", (req.patient_id.upper(),))
         patient = cursor.fetchone()
         if not patient:
             conn.close()
@@ -753,7 +785,7 @@ if FASTAPI_AVAILABLE:
         new_streak = patient["streak_days"] or 1
         if today_count == 1:
             new_streak = (patient["streak_days"] or 0) + 1
-            cursor.execute("UPDATE patients SET streak_days = ? WHERE id = ?", (new_streak, req.patient_id.upper()))
+            cursor.execute("UPDATE patients SET streak_days = ? WHERE UPPER(id) = ?", (new_streak, req.patient_id.upper()))
 
         conn.commit()
         conn.close()
@@ -771,7 +803,7 @@ if FASTAPI_AVAILABLE:
         conn = smaran_db.get_db_connection()
         cursor = conn.cursor()
 
-        cursor.execute("SELECT streak_days FROM patients WHERE id = ?", (patient_id.upper(),))
+        cursor.execute("SELECT streak_days FROM patients WHERE UPPER(id) = ?", (patient_id.upper(),))
         pat = cursor.fetchone()
         streak = pat["streak_days"] if pat and pat["streak_days"] is not None else 1
 
@@ -1263,11 +1295,11 @@ def delete_admin(admin_id: str):
 @app.delete("/api/v1/admin/patient/{patient_id}")
 def delete_patient(patient_id: str):
     conn = smaran_db.get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM patients WHERE id = ?", (patient_id,))
-    cursor.execute("DELETE FROM caregiver_patient_links WHERE patient_id = ?", (patient_id,))
-    cursor.execute("DELETE FROM game_sessions WHERE patient_id = ?", (patient_id,))
-    cursor.execute("DELETE FROM reminders WHERE patient_id = ?", (patient_id,))
+    pid = patient_id.strip().upper()
+    cursor.execute("DELETE FROM patients WHERE UPPER(id) = ?", (pid,))
+    cursor.execute("DELETE FROM caregiver_patient_links WHERE UPPER(patient_id) = ?", (pid,))
+    cursor.execute("DELETE FROM game_sessions WHERE UPPER(patient_id) = ?", (pid,))
+    cursor.execute("DELETE FROM reminders WHERE UPPER(patient_id) = ?", (pid,))
     conn.commit()
     conn.close()
     return {"status": "success", "message": f"Patient '{patient_id}' deleted."}

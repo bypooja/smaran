@@ -25,7 +25,7 @@ export default function MemoriesPage() {
   const [selectedMemory, setSelectedMemory] = useState(null);
 
   useEffect(() => {
-    const patientId = user?.id || 'PAT-DB22D9';
+    const patientId = user?.id || 'PAT-RAMESH-101';
     setLoading(true);
     smaranApi.getFamilyMemories(patientId)
       .then((res) => {

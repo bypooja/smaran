@@ -26,19 +26,20 @@ export function PatientHeader() {
   const currentPath = usePathname();
   const [pathname, setPathname] = useState('');
   const { user, logout } = useAuth();
-  const { diopterLevel, setDiopter, highContrast, toggleHighContrast } = useAccessibility();
+  const { diopterLevel, setDiopter, highContrast, toggleHighContrast, language, setLanguage, t, supportedLanguages } = useAccessibility();
   const [visionMenuOpen, setVisionMenuOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
 
   useEffect(() => {
     if (currentPath) setPathname(currentPath);
   }, [currentPath]);
 
-  // Clean navigation tabs: Brain Games tab removed as games are directly on the Today Hub
+  // Clean navigation tabs translated reactively
   const navItems = [
-    { label: 'Today Hub', href: '/patient', icon: HomeIcon },
-    { label: 'Family Album', href: '/patient/memories', icon: PhotoAlbumIcon },
-    { label: 'Reminders', href: '/patient/reminders', icon: BellIcon },
-    { label: 'My Profile', href: '/patient/profile', icon: UserIcon },
+    { label: t('todayHub', {}, 'Today Hub'), href: '/patient', icon: HomeIcon },
+    { label: t('familyAlbum', {}, 'Family Album'), href: '/patient/memories', icon: PhotoAlbumIcon },
+    { label: t('reminders', {}, 'Reminders'), href: '/patient/reminders', icon: BellIcon },
+    { label: t('myProfile', {}, 'My Profile'), href: '/patient/profile', icon: UserIcon },
   ];
 
   const visionOptions = [
@@ -80,6 +81,52 @@ export function PatientHeader() {
                 label="Read"
                 size="sm"
               />
+
+              {/* Language Selector Dropdown */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLangMenuOpen(!langMenuOpen);
+                    setVisionMenuOpen(false);
+                  }}
+                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-[#A8D7C4] bg-[#EBF5F1] text-[#1E5A47] hover:bg-[#DDF0E7] text-[11px] sm:text-xs font-bold transition-all cursor-pointer shadow-xs"
+                  title={t('selectLanguage', {}, 'Select Language')}
+                >
+                  <span className="text-xs">🌐</span>
+                  <span>{supportedLanguages.find((l) => l.code === language)?.native || 'English'}</span>
+                  <svg className={`w-3 h-3 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+
+                {langMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white shadow-2xl border-2 border-[#E2ECE7] p-2 z-50 animate-in fade-in zoom-in-95 space-y-1">
+                    <div className="px-2 py-1 text-[10px] font-bold text-[#5A6B62] uppercase tracking-wider">
+                      {t('selectLanguage', {}, 'Select Language')}
+                    </div>
+                    {supportedLanguages.map((langItem) => (
+                      <button
+                        key={langItem.code}
+                        type="button"
+                        onClick={() => {
+                          setLanguage(langItem.code);
+                          setLangMenuOpen(false);
+                          toast.success(`Language set to ${langItem.native}`);
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                          language === langItem.code
+                            ? 'bg-[#2D7A62] text-white shadow-xs'
+                            : 'text-[#1E2A24] hover:bg-[#EBF5F1]'
+                        }`}
+                      >
+                        <span>{langItem.native}</span>
+                        <span className="text-[10px] opacity-75 font-normal">({langItem.name})</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {/* Vision Diopter Selector Dropdown */}
               <div className="relative">

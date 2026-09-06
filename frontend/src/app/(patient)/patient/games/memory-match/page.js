@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useAccessibility } from '@/context/AccessibilityContext';
 import { smaranApi } from '@/lib/api';
+import { getMemoryMatchCards } from '@/lib/gameData';
 import Link from 'next/link';
 import { PatientHeader } from '@/components/layout/PatientHeader';
 import { Button, Card } from '@/components/ui/Button';
@@ -16,15 +18,6 @@ import {
 } from '@/components/ui/Icons';
 import { soundFX } from '@/lib/sound';
 import toast from 'react-hot-toast';
-
-const CARD_ITEMS = [
-  { id: 'diya', name: 'Golden Diya', color: '#D97706', bg: '#FEF3C7', hint: 'Oil lamp used in prayers' },
-  { id: 'peacock', name: 'Peacock Feather', color: '#059669', bg: '#D1FAE5', hint: 'Sacred green-blue feather' },
-  { id: 'marigold', name: 'Marigold Flower', color: '#EA580C', bg: '#FFEDD5', hint: 'Orange festive garland flower' },
-  { id: 'chai', name: 'Clay Chai Cup', color: '#9A3412', bg: '#FEE2E2', hint: 'Warm morning ginger tea' },
-  { id: 'mango', name: 'Alphonso Mango', color: '#CA8A04', bg: '#FEF08A', hint: 'Sweet golden summer fruit' },
-  { id: 'lotus', name: 'Pink Lotus', color: '#DB2777', bg: '#FCE7F3', hint: 'Serene temple water lily' },
-];
 
 function CardGraphic({ type, color }) {
   if (type === 'diya') {
@@ -85,6 +78,7 @@ function CardGraphic({ type, color }) {
 
 export default function MemoryMatchPage() {
   const { user } = useAuth();
+  const { language, t } = useAccessibility();
   const startTimeRef = useRef(Date.now());
   const [cards, setCards] = useState([]);
   const [flipped, setFlipped] = useState([]);
@@ -93,8 +87,11 @@ export default function MemoryMatchPage() {
   const [isCompleted, setIsCompleted] = useState(false);
   const [hint, setHint] = useState('');
 
-  const initGame = () => {
-    const deck = [...CARD_ITEMS, ...CARD_ITEMS].map((item, index) => ({
+  const cardItems = getMemoryMatchCards(language);
+
+  const initGame = useCallback(() => {
+    const items = getMemoryMatchCards(language);
+    const deck = [...items, ...items].map((item, index) => ({
       uid: `${item.id}-${index}`,
       ...item,
     }));
@@ -104,12 +101,13 @@ export default function MemoryMatchPage() {
     setMatched([]);
     setMoves(0);
     setIsCompleted(false);
-    setHint('Find 2 cards that match!');
-  };
+    setHint(t('findMatchingPairs', {}, 'Find 2 cards that match!'));
+    startTimeRef.current = Date.now();
+  }, [language, t]);
 
   useEffect(() => {
     initGame();
-  }, []);
+  }, [initGame]);
 
   const handleCardClick = (index) => {
     if (flipped.length === 2 || flipped.includes(index) || matched.includes(cards[index].id)) {
@@ -121,54 +119,53 @@ export default function MemoryMatchPage() {
     setFlipped(newFlipped);
 
     if (newFlipped.length === 2) {
-      setMoves(prev => prev + 1);
+      setMoves((prev) => prev + 1);
       const firstCard = cards[newFlipped[0]];
       const secondCard = cards[newFlipped[1]];
 
       if (firstCard.id === secondCard.id) {
         soundFX.playSuccess();
-        setMatched(prev => [...prev, firstCard.id]);
-        setHint(`Matched the ${firstCard.name}!`);
+        setMatched((prev) => [...prev, firstCard.id]);
+        setHint(`${t('matched', {}, 'Matched')}: ${firstCard.name}!`);
         setFlipped([]);
 
-        if (matched.length + 1 === CARD_ITEMS.length) {
+        if (matched.length + 1 === cardItems.length) {
           setIsCompleted(true);
-          toast.success('Outstanding! You matched all pairs!');
+          toast.success(t('wonderfulAchievement', {}, 'Wonderful Achievement! You matched all pairs!'));
           try {
-            const pid = user?.id || 'PAT-DB22D9';
+            const pid = user?.id || user?.patient_id || 'PAT-RAMESH-101';
             const elapsed = Math.max(2, Math.round((Date.now() - startTimeRef.current) / 1000));
-            const calcScore = Math.max(75, Math.min(100, Math.round(100 - (moves - CARD_ITEMS.length) * 3)));
+            const calcScore = Math.max(75, Math.min(100, Math.round(100 - (moves - cardItems.length) * 3)));
             const reactionMs = Math.round((elapsed / Math.max(1, moves)) * 1000);
             smaranApi.recordGameSession({
               patient_id: pid,
               game_type: 'memory_match',
               difficulty: 'easy',
               score: calcScore,
-              reaction_time_ms: reactionMs
+              reaction_time_ms: reactionMs,
             });
-            // 1. Update primary games dictionary for patient home page
+            // Update games dictionary for patient home page
             try {
               const gamesKey = `smaran_games_${pid}_${new Date().toDateString()}`;
               const prevGames = JSON.parse(localStorage.getItem(gamesKey) || '{}');
               prevGames['memory-match'] = { score: calcScore, isDone: true, completedAt: new Date().toISOString() };
               localStorage.setItem(gamesKey, JSON.stringify(prevGames));
             } catch (e) {}
-            // 2. Also set legacy activity key
-            const todayKey = `smaran_done_activity_${pid}_${new Date().toISOString().slice(0,10)}_memory_match`;
+            // Legacy activity key
+            const todayKey = `smaran_done_activity_${pid}_${new Date().toISOString().slice(0, 10)}_memory_match`;
             localStorage.setItem(todayKey, 'true');
-            // 3. Dispatch real-time events for other components and tabs
+            // Live storage event
             if (typeof window !== 'undefined') {
               window.dispatchEvent(new Event('storage'));
-              window.dispatchEvent(new CustomEvent('smaran_game_completed', {
-                detail: { gameId: 'memory-match', score: calcScore, patientId: pid }
-              }));
+              window.dispatchEvent(
+                new CustomEvent('smaran_game_completed', {
+                  detail: { gameId: 'memory-match', score: calcScore, patientId: pid },
+                })
+              );
             }
-          } catch (err) {
-            console.error('Session record err:', err);
-          }
+          } catch (e) {}
         }
       } else {
-        setHint('Try another pair');
         setTimeout(() => {
           setFlipped([]);
         }, 1100);
@@ -177,10 +174,11 @@ export default function MemoryMatchPage() {
   };
 
   const handleHint = () => {
-    soundFX.playHint();
-    const unmatchedCards = cards.filter(c => !matched.includes(c.id));
-    if (unmatchedCards.length > 0) {
-      setHint(`Hint: Look for the "${unmatchedCards[0].name}"`);
+    soundFX.playTap();
+    const unmatched = cardItems.filter((c) => !matched.includes(c.id));
+    if (unmatched.length > 0) {
+      const target = unmatched[0];
+      setHint(`${target.name}: ${target.hint}`);
     }
   };
 
@@ -188,34 +186,39 @@ export default function MemoryMatchPage() {
     <div className="min-h-screen flex flex-col bg-[#FAF9F7] w-full">
       <PatientHeader />
 
-      <main className="flex-1 max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-28 md:pb-12 w-full space-y-4 sm:space-y-5 touch-pan-y">
-        {/* Game Title & Controls Bar */}
+      <main className="flex-1 max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-28 md:pb-12 w-full space-y-4 sm:space-y-6 touch-pan-y">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Link href="/patient" className="shrink-0">
               <Button size="sm" variant="outline" icon={ArrowLeftIcon} className="px-2.5 py-1.5">
-                Back
+                {t('back', {}, 'Back')}
               </Button>
             </Link>
             <div className="min-w-0">
               <h1 className="text-lg sm:text-2xl font-black text-[#1E2A24] font-outfit truncate">
-                Memory Match
+                {t('memoryMatchTitle', {}, 'Memory Match Game')}
               </h1>
-              <p className="text-[10px] sm:text-xs text-[#5A6B62] truncate">Match pairs of familiar items</p>
+              <p className="text-[10px] sm:text-xs text-[#5A6B62] truncate">
+                {t('memoryMatchSub', {}, 'Match pairs of familiar items')}
+              </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
             <VoicePromptButton
-              text={`Memory Match Game. You matched ${matched.length} of ${CARD_ITEMS.length} pairs.`}
-              label="Guide"
+              text={t(
+                'memoryMatchVoice',
+                {},
+                'Tap two cards to find matching sacred cultural symbols. Take your time.'
+              )}
+              label={t('guide', {}, 'Guide')}
               size="sm"
             />
             <Button size="sm" variant="peach" onClick={handleHint} icon={SparklesIcon} className="px-2.5 py-1.5">
-              Hint
+              {t('hint', {}, 'Hint')}
             </Button>
             <Button size="sm" variant="outline" onClick={initGame} icon={RefreshCwIcon} className="px-2.5 py-1.5">
-              Reset
+              {t('reset', {}, 'Reset')}
             </Button>
           </div>
         </div>
@@ -224,14 +227,15 @@ export default function MemoryMatchPage() {
         <div className="bg-white rounded-xl p-2.5 sm:p-3.5 border border-[#E2ECE7] flex items-center justify-between shadow-2xs">
           <div className="flex items-center gap-2 text-xs sm:text-sm font-bold">
             <span className="text-[#2D7A62]">
-              Matched: <span className="text-sm sm:text-lg font-black">{matched.length}</span> / {CARD_ITEMS.length}
+              {t('matched', {}, 'Matched')}:{' '}
+              <span className="text-sm sm:text-lg font-black">{matched.length}</span> / {cardItems.length}
             </span>
             <span className="text-[#5A6B62] hidden sm:inline">
-              Turns: <span className="text-xs font-bold text-[#1E2A24]">{moves}</span>
+              {t('turns', {}, 'Turns')}: <span className="text-xs font-bold text-[#1E2A24]">{moves}</span>
             </span>
           </div>
 
-          <div className="text-[11px] sm:text-xs font-semibold text-[#A75A24] bg-[#FFF6EF] px-2.5 py-0.5 rounded-lg border border-[#F9C5A0]">
+          <div className="text-[11px] sm:text-xs font-semibold text-[#A75A24] bg-[#FFF6EF] px-2.5 py-0.5 rounded-lg border border-[#F9C5A0] truncate max-w-[200px] sm:max-w-none">
             {hint}
           </div>
         </div>
@@ -262,8 +266,8 @@ export default function MemoryMatchPage() {
                       {card.name}
                     </span>
                     {isMatchedCard && (
-                      <span className="text-[8px] font-extrabold text-[#2E7D32] bg-white px-1 py-0.2 rounded-full shadow-2xs">
-                        Matched
+                      <span className="text-[8px] font-extrabold text-[#2E7D32] bg-white px-1.5 py-0.5 rounded-full shadow-2xs">
+                        {t('matched', {}, 'Matched')}
                       </span>
                     )}
                   </div>
@@ -290,18 +294,22 @@ export default function MemoryMatchPage() {
                 <TrophyIcon className="w-8 h-8 text-[#2E7D32]" />
               </div>
               <h3 className="text-xl sm:text-2xl font-extrabold text-[#1E2A24] font-outfit">
-                Wonderful Achievement!
+                {t('wonderfulAchievement', {}, 'Wonderful Achievement!')}
               </h3>
               <p className="text-xs sm:text-sm text-[#5A6B62] leading-relaxed">
-                You matched all {CARD_ITEMS.length} pairs in {moves} turns. Your memory is active and glowing!
+                {t(
+                  'memoryMatchCompletedDesc',
+                  { total: cardItems.length, moves },
+                  `You matched all ${cardItems.length} pairs in ${moves} turns. Your memory is active and glowing!`
+                )}
               </p>
               <div className="flex gap-3 justify-center pt-2">
                 <Button size="md" variant="outline" onClick={initGame}>
-                  Play Again
+                  {t('playAgain', {}, 'Play Again')}
                 </Button>
                 <Link href="/patient">
                   <Button size="md" variant="primary">
-                    Sanctuary Home
+                    {t('sanctuaryHome', {}, 'Sanctuary Home')}
                   </Button>
                 </Link>
               </div>

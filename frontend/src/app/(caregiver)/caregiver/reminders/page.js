@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useAccessibility } from '@/context/AccessibilityContext';
 import { smaranApi } from '@/lib/api';
 import { Button, Card, Badge } from '@/components/ui/Button';
 import {
@@ -27,6 +28,7 @@ const TIME_PRESETS = [
 
 export default function CaregiverRemindersPage() {
   const { activePatient } = useAuth();
+  const { speak } = useAccessibility();
   const [reminders, setReminders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -68,13 +70,7 @@ export default function CaregiverRemindersPage() {
   const formattedTime = `${selectedHour}:${selectedMinute} ${selectedPeriod}`;
 
   const handleSpeakPreview = (text) => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 0.85;
-      utterance.pitch = 1.0;
-      window.speechSynthesis.speak(utterance);
-    }
+    speak(text);
   };
 
   const handleAdd = async (e) => {
@@ -91,7 +87,7 @@ export default function CaregiverRemindersPage() {
     try {
       setSubmitting(true);
       const res = await smaranApi.addReminder({
-        patient_id: activePatient?.id || 'PAT-DB22D9',
+        patient_id: activePatient?.id || 'PAT-RAMESH-101',
         title: newTitle.trim(),
         time_str: timeStr,
         category: newCategory,

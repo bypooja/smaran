@@ -121,7 +121,7 @@ export default function LoginPage() {
                 className={`w-full px-3.5 py-2.5 rounded-xl border-2 border-[#E2ECE7] focus:border-[#2D7A62] focus:outline-none text-xs sm:text-sm font-medium ${
                   role === 'patient' ? 'font-mono font-bold uppercase' : ''
                 }`}
-                placeholder={role === 'caregiver' ? 'e.g. caregiver@example.com' : 'e.g. PAT-101'}
+                placeholder={role === 'caregiver' ? 'e.g. caregiver@example.com' : 'e.g. PAT-RAMESH-101'}
               />
             </div>
 

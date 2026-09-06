@@ -83,6 +83,9 @@ export default function RegisterPage() {
       });
 
       if (res && res.success && res.data && res.data.patient) {
+        try {
+          localStorage.setItem('smaran_language', selfLanguage);
+        } catch {}
         setCreatedInfo({
           type: 'self',
           patientId: res.data.patient.id,
@@ -318,9 +321,8 @@ export default function RegisterPage() {
                   >
                     <option value="en">English</option>
                     <option value="hi">हिंदी (Hindi)</option>
-                    <option value="kn">ಕನ್ನಡ (Kannada)</option>
-                    <option value="te">తెలుగు (Telugu)</option>
-                    <option value="ta">தமிழ் (Tamil)</option>
+                    <option value="as">অসমীয়া (Assamese)</option>
+                    <option value="bn">বাংলা (Bengali)</option>
                   </select>
                 </div>
                 <div>
@@ -580,9 +582,8 @@ export default function RegisterPage() {
                               >
                                 <option value="en">English</option>
                                 <option value="hi">हिंदी (Hindi)</option>
-                                <option value="kn">ಕನ್ನಡ (Kannada)</option>
-                                <option value="te">తెలుగు (Telugu)</option>
-                                <option value="ta">தமிழ் (Tamil)</option>
+                                <option value="as">অসমীয়া (Assamese)</option>
+                                <option value="bn">বাংলা (Bengali)</option>
                               </select>
                             </div>
                             <div>
@@ -613,7 +614,7 @@ export default function RegisterPage() {
                               required={addPatientNow && patientMode === 'existing'}
                               value={existingPatientId}
                               onChange={(e) => setExistingPatientId(e.target.value)}
-                              placeholder="e.g. PAT-101"
+                              placeholder="e.g. PAT-RAMESH-101"
                               className="w-full px-3 py-2 rounded-xl border border-[#E2ECE7] text-xs font-mono font-bold uppercase focus:border-[#2D7A62] focus:outline-none"
                             />
                           </div>

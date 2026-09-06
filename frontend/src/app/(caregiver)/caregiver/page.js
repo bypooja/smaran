@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { useAccessibility } from '@/context/AccessibilityContext';
 import { smaranApi } from '@/lib/api';
 import { Button, Card, Badge, ProgressBar } from '@/components/ui/Button';
 import { StatCard } from '@/components/ui/StatCard';
@@ -20,10 +21,11 @@ import {
 
 export default function CaregiverOverviewPage() {
   const { activePatient } = useAuth();
+  const { t } = useAccessibility();
   const [patientStats, setPatientStats] = React.useState(null);
   const [memoriesCount, setMemoriesCount] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
-  const patientId = activePatient?.id || 'PAT-DB22D9';
+  const patientId = activePatient?.id || 'PAT-RAMESH-101';
 
   const fetchOverview = React.useCallback(async () => {
     if (!patientId) return;
@@ -106,7 +108,7 @@ export default function CaregiverOverviewPage() {
                 {patientName}
               </h1>
               <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-[#EBF5F1] text-[#1E5A47]">
-                Age {patientAge}
+                {t('patientStatusAge', {}, 'Age')} {patientAge}
               </span>
               <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-[#FFF6EF] text-[#A75A24]">
                 {patientStage}
@@ -121,7 +123,7 @@ export default function CaregiverOverviewPage() {
         <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
           <Link href="/caregiver/reports" className="w-full sm:w-auto">
             <Button size="sm" variant="outline" icon={FileTextIcon} className="w-full">
-              Clinical Report
+              {t('clinicalReports', {}, 'Clinical Report')}
             </Button>
           </Link>
           <Link href="/caregiver/alerts" className="w-full sm:w-auto">
@@ -131,7 +133,7 @@ export default function CaregiverOverviewPage() {
               icon={AlertTriangleIcon}
               className="w-full"
             >
-              {activeAlerts} Safety Alerts
+              {activeAlerts} {t('safetyAlerts', {}, 'Safety Alerts')}
             </Button>
           </Link>
         </div>
@@ -175,7 +177,7 @@ export default function CaregiverOverviewPage() {
       {/* Top Level Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
-          title="Cognitive Index (MMSE Est.)"
+          title={t('cognitiveIndexTitle', {}, 'Cognitive Index (MMSE Est.)')}
           value={hasSessions && patientStats?.avg_score != null ? `${Math.round(patientStats.avg_score)} / 100` : '-- / 100'}
           trend={hasSessions ? `${patientStats.total_sessions} Sessions Played` : 'Awaiting First Session'}
           trendDirection={hasSessions ? 'up' : 'neutral'}
@@ -184,16 +186,16 @@ export default function CaregiverOverviewPage() {
           variant="teal"
         />
         <StatCard
-          title="Daily Game Adherence"
+          title={t('gameAdherenceTitle', {}, 'Daily Game Adherence')}
           value={`${patientStats?.today_sessions || 0} / 3 Games`}
-          trend={`${patientStats?.streak_days || 0} Day Streak`}
+          trend={`${patientStats?.streak_days || 0} ${t('daysConsistent', {}, 'Day Streak')}`}
           trendDirection={(patientStats?.today_sessions || 0) > 0 ? 'up' : 'neutral'}
           subtitle={(patientStats?.today_sessions || 0) > 0 ? 'Daily Goals Active' : 'No games played today'}
           icon={TrophyIcon}
           variant="sage"
         />
         <StatCard
-          title="Medication Compliance"
+          title={t('medicationComplianceTitle', {}, 'Medication Compliance')}
           value={hasReminders ? '100%' : '--'}
           trend={hasReminders ? `${patientStats.active_reminders} Reminders Active` : 'No reminders set'}
           trendDirection={hasReminders ? 'up' : 'neutral'}
@@ -202,7 +204,7 @@ export default function CaregiverOverviewPage() {
           variant="teal"
         />
         <StatCard
-          title="Anomaly Risk Index"
+          title={t('anomalyRiskTitle', {}, 'Anomaly Risk Index')}
           value="Normal (0.00)"
           trend="Stable Range"
           trendDirection="up"
@@ -219,16 +221,16 @@ export default function CaregiverOverviewPage() {
           <div className="flex items-center justify-between border-b border-[#E2ECE7] pb-3">
             <div>
               <h2 className="text-lg font-black text-[#1E2A24] font-outfit">
-                Cognitive Domain Performance
+                {t('cognitiveDomainPerf', {}, 'Cognitive Domain Performance')}
               </h2>
               <p className="text-xs text-[#5A6B62]">
                 {hasSessions
                   ? `Evaluated across ${patientStats.total_sessions} game sessions`
-                  : 'No gameplay evaluated yet'}
+                  : t('cognitiveDomainDesc', {}, 'Evaluated across 28 days of daily memory gameplay')}
               </p>
             </div>
             <Link href="/caregiver/analytics" className="text-xs font-bold text-[#2D7A62] hover:underline">
-              Detailed Analytics →
+              {t('detailedAnalytics', {}, 'Detailed Analytics')} →
             </Link>
           </div>
 
@@ -246,7 +248,7 @@ export default function CaregiverOverviewPage() {
         {/* Quick Caregiver Shortcuts */}
         <Card className="p-5 sm:p-6 space-y-4 bg-gradient-to-br from-white to-[#EBF5F1] border border-[#A8D7C4]">
           <h3 className="text-lg font-black text-[#1E2A24] font-outfit">
-            Caregiver Action Hub
+            {t('actionHub', {}, 'Caregiver Action Hub')}
           </h3>
 
           <div className="space-y-2.5">
@@ -256,7 +258,7 @@ export default function CaregiverOverviewPage() {
                   <PhotoAlbumIcon className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-[#1E2A24] group-hover:text-[#2D7A62]">Family Memories</div>
+                  <div className="text-xs font-bold text-[#1E2A24] group-hover:text-[#2D7A62]">{t('familyAlbum', {}, 'Family Memories')}</div>
                   <span className="text-[11px] text-[#5A6B62]">Upload photos & voice stories</span>
                 </div>
               </div>
@@ -269,7 +271,7 @@ export default function CaregiverOverviewPage() {
                   <BrainIcon className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-[#1E2A24] group-hover:text-[#2D7A62]">Game Difficulty</div>
+                  <div className="text-xs font-bold text-[#1E2A24] group-hover:text-[#2D7A62]">{t('gameConfig', {}, 'Game Difficulty')}</div>
                   <span className="text-[11px] text-[#5A6B62]">Card grid size & audio speeds</span>
                 </div>
               </div>
@@ -282,8 +284,21 @@ export default function CaregiverOverviewPage() {
                   <ClockIcon className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-[#1E2A24] group-hover:text-[#2D7A62]">Medicine Schedule</div>
+                  <div className="text-xs font-bold text-[#1E2A24] group-hover:text-[#2D7A62]">{t('medicineSchedule', {}, 'Medicine Schedule')}</div>
                   <span className="text-[11px] text-[#5A6B62]">Custom spoken voice reminders</span>
+                </div>
+              </div>
+              <ArrowRightIcon className="w-4 h-4 text-[#8A9B92] group-hover:text-[#2D7A62]" />
+            </Link>
+
+            <Link href="/caregiver/games-config#routine" className="p-3 rounded-xl bg-white border border-[#A8D7C4] bg-[#F4F9F6] hover:border-[#2D7A62] transition-all flex items-center justify-between group shadow-2xs">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-[#EBF5F1] text-[#2D7A62]">
+                  <ClockIcon className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-[#1E2A24] group-hover:text-[#2D7A62]">{t('dailyRoutineSequence', {}, 'Daily Routine Sequence')}</div>
+                  <span className="text-[11px] text-[#5A6B62]">Customize loved one's routine steps & times</span>
                 </div>
               </div>
               <ArrowRightIcon className="w-4 h-4 text-[#8A9B92] group-hover:text-[#2D7A62]" />
@@ -296,10 +311,10 @@ export default function CaregiverOverviewPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-black text-[#1E2A24] font-outfit">
-            Recent Safety & Anomaly Alerts
+            {t('recentAlertsTitle', {}, 'Recent Safety & Anomaly Alerts')}
           </h2>
           <Link href="/caregiver/alerts" className="text-xs font-bold text-[#2D7A62] hover:underline">
-            View All Alerts →
+            {t('viewAll', {}, 'View All Alerts')} →
           </Link>
         </div>
 

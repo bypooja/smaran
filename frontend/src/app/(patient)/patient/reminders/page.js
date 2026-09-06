@@ -24,7 +24,7 @@ export default function PatientRemindersPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const patientId = user?.id || 'PAT-DB22D9';
+    const patientId = user?.id || 'PAT-RAMESH-101';
     smaranApi.getPatientReminders(patientId)
       .then((res) => setReminders(res?.reminders || []))
       .catch(() => setReminders([]))

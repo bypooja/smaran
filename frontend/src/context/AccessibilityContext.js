@@ -1,8 +1,9 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { soundFX } from '@/lib/sound';
+import { t as translateFn, supportedLanguages, translateForSpeech } from '@/lib/translations';
 
 const AccessibilityContext = createContext();
 
@@ -12,12 +13,18 @@ export function AccessibilityProvider({ children }) {
   const [fontSizeScale, setFontSizeScale] = useState('normal');
   const [highContrast, setHighContrast] = useState(false);
   const [voiceAssist, setVoiceAssist] = useState(true);
-  const [language, setLanguage] = useState('en');
+  const [language, setLanguageState] = useState('en');
   const [currentPatientId, setCurrentPatientId] = useState(null);
 
-  // Load patient-specific vision settings dynamically on route change or storage updates
+  // Load saved language and patient-specific vision settings dynamically
   useEffect(() => {
     try {
+      // 1. Re-hydrate language preference
+      const savedLang = localStorage.getItem('smaran_language');
+      if (savedLang && ['en', 'hi', 'as', 'bn'].includes(savedLang)) {
+        setLanguageState(savedLang);
+      }
+
       const activePat = localStorage.getItem('smaran_active_patient');
       const userSession = localStorage.getItem('smaran_user_session');
       let patId = null;
@@ -26,6 +33,9 @@ export function AccessibilityProvider({ children }) {
         const u = JSON.parse(userSession);
         if (u.role === 'patient' && u.id) {
           patId = u.id;
+          if (!savedLang && u.primary_language && ['en', 'hi', 'as', 'bn'].includes(u.primary_language)) {
+            setLanguageState(u.primary_language);
+          }
         } else if (activePat) {
           const parsed = JSON.parse(activePat);
           patId = parsed.id || null;
@@ -47,6 +57,25 @@ export function AccessibilityProvider({ children }) {
       // Ignore parse error in SSR/hydration
     }
   }, [pathname]);
+
+  // Set Language with persistence
+  const setLanguage = useCallback((newLang) => {
+    if (!['en', 'hi', 'as', 'bn'].includes(newLang)) return;
+    setLanguageState(newLang);
+    try {
+      localStorage.setItem('smaran_language', newLang);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  // Translation helper bound to current language
+  const t = useCallback(
+    (key, params = {}, defaultText = '') => {
+      return translateFn(key, language, params, defaultText);
+    },
+    [language]
+  );
 
   // Apply font scaling and contrast ONLY to the Patient Sanctuary (/patient/*)
   // Caregiver portal and public pages ALWAYS stay strictly at standard 100% crisp typography
@@ -88,15 +117,107 @@ export function AccessibilityProvider({ children }) {
     }
   }, [pathname, highContrast, diopterLevel]);
 
-  const speak = (text) => {
+  // Pre-load speech synthesis voices so they are ready on demand
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+    const loadVoices = () => {
+      try {
+        window.speechSynthesis.getVoices();
+      } catch (e) {}
+    };
+    loadVoices();
+    if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+  }, []);
+
+  const speak = (text, optionsOrLang) => {
     if (!voiceAssist || typeof window === 'undefined' || !window.speechSynthesis) return;
     try {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 0.85; // Slow, deliberate, clear for elderly
+
+      let targetLang = language;
+      let onEndCallback = null;
+      let onStartCallback = null;
+
+      if (typeof optionsOrLang === 'string') {
+        targetLang = optionsOrLang;
+      } else if (optionsOrLang && typeof optionsOrLang === 'object') {
+        if (optionsOrLang.langOverride) targetLang = optionsOrLang.langOverride;
+        if (optionsOrLang.onEnd) onEndCallback = optionsOrLang.onEnd;
+        if (optionsOrLang.onStart) onStartCallback = optionsOrLang.onStart;
+      }
+
+      // Automatically translate text into targetLang for authentic native speech
+      const textToSpeak = translateForSpeech(text, targetLang);
+
+      const utterance = new SpeechSynthesisUtterance(textToSpeak);
+      utterance.rate = 0.82; // Gentle, slow, clear pacing for elderly
       utterance.pitch = 1.0;
-      utterance.lang = language === 'hi' ? 'hi-IN' : language === 'kn' ? 'kn-IN' : 'en-IN';
-      window.speechSynthesis.speak(utterance);
+
+      // Select matching browser voice for the chosen language
+      const voices = window.speechSynthesis.getVoices() || [];
+      let matchingVoice = null;
+      let langCode = 'en-IN';
+
+      if (targetLang === 'hi') {
+        langCode = 'hi-IN';
+        matchingVoice =
+          voices.find((v) => v.lang && (v.lang.startsWith('hi') || v.lang.toLowerCase() === 'hi-in')) ||
+          voices.find((v) => v.name && v.name.toLowerCase().includes('hindi'));
+      } else if (targetLang === 'bn') {
+        langCode = 'bn-IN';
+        matchingVoice =
+          voices.find((v) => v.lang && (v.lang.startsWith('bn') || v.lang.toLowerCase().startsWith('bn'))) ||
+          voices.find((v) => v.name && (v.name.toLowerCase().includes('bengali') || v.name.toLowerCase().includes('bangla')));
+      } else if (targetLang === 'as') {
+        langCode = 'as-IN';
+        // Try native Assamese voice; if not present, use Bengali voice (shares Eastern Indic phonology & script)
+        matchingVoice =
+          voices.find((v) => v.lang && v.lang.startsWith('as')) ||
+          voices.find((v) => v.name && v.name.toLowerCase().includes('assamese')) ||
+          voices.find((v) => v.lang && (v.lang.startsWith('bn') || v.lang.toLowerCase().startsWith('bn'))) ||
+          voices.find((v) => v.name && (v.name.toLowerCase().includes('bengali') || v.name.toLowerCase().includes('bangla')));
+        if (!matchingVoice) {
+          matchingVoice = voices.find((v) => v.lang && v.lang.startsWith('hi'));
+        }
+      } else {
+        langCode = 'en-IN';
+        matchingVoice =
+          voices.find((v) => v.lang === 'en-IN' || v.lang === 'en_IN') ||
+          voices.find((v) => v.lang && v.lang.startsWith('en'));
+      }
+
+      if (matchingVoice) {
+        utterance.voice = matchingVoice;
+        utterance.lang = matchingVoice.lang || langCode;
+      } else {
+        utterance.lang = langCode;
+      }
+
+      if (onStartCallback) {
+        utterance.onstart = onStartCallback;
+      }
+      if (onEndCallback) {
+        utterance.onend = onEndCallback;
+        utterance.onerror = onEndCallback;
+      }
+
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+
+      // Small delay prevents Chrome cancellation race conditions
+      setTimeout(() => {
+        try {
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+          window.speechSynthesis.speak(utterance);
+        } catch (err) {
+          console.warn('Speech synthesis speak call failed', err);
+        }
+      }, 30);
     } catch (e) {
       console.warn('Speech synthesis error', e);
     }
@@ -144,6 +265,8 @@ export function AccessibilityProvider({ children }) {
         setVoiceAssist,
         language,
         setLanguage,
+        t,
+        supportedLanguages,
         speak,
         stopSpeaking,
         currentPatientId,
@@ -161,4 +284,4 @@ export function useAccessibility() {
     throw new Error('useAccessibility must be used within AccessibilityProvider');
   }
   return context;
-}
+}
