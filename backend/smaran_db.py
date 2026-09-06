@@ -52,7 +52,7 @@ def decode_jwt_token(token: str) -> Optional[Dict[str, Any]]:
         return None
 
 def init_database():
-    """Create all necessary clinical tables with indexes if not present."""
+    """Create all necessary clinical tables and ensure Admin account is seeded."""
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -82,17 +82,18 @@ def init_database():
         cognitive_stage TEXT DEFAULT 'Mild Cognitive Impairment (Early Stage)',
         diopter TEXT DEFAULT '+1.5',
         streak_days INTEGER DEFAULT 1,
+        registration_type TEXT DEFAULT 'self',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
     """)
 
-    # Caregiver-Patient Links (supports 1 Caregiver -> N Patients, and N Caregivers -> 1 Patient)
+    # Caregiver-Patient Links
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS caregiver_patient_links (
         id TEXT PRIMARY KEY,
         caregiver_id TEXT NOT NULL,
         patient_id TEXT NOT NULL,
-        role_type TEXT DEFAULT 'PRIMARY', -- 'PRIMARY' or 'SECONDARY'
+        role_type TEXT DEFAULT 'PRIMARY',
         can_edit_settings INTEGER DEFAULT 1,
         linked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (caregiver_id) REFERENCES caregivers(id) ON DELETE CASCADE,
@@ -101,7 +102,7 @@ def init_database():
     );
     """)
 
-    # Activity/Game Sessions Audit Table
+    # Game Sessions Telemetry Table
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS game_sessions (
         id TEXT PRIMARY KEY,
@@ -110,51 +111,65 @@ def init_database():
         difficulty TEXT NOT NULL,
         score INTEGER NOT NULL,
         reaction_time_ms INTEGER,
+        accuracy INTEGER DEFAULT 100,
+        completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
     );
     """)
 
+    # Admins Table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS admins (
+        id TEXT PRIMARY KEY,
+        username TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        salt TEXT NOT NULL,
+        name TEXT NOT NULL,
+        role TEXT DEFAULT 'Super Admin',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
+    # Reminders Table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS reminders (
+        id TEXT PRIMARY KEY,
+        patient_id TEXT,
+        title TEXT NOT NULL,
+        time_str TEXT NOT NULL,
+        category TEXT DEFAULT 'medication',
+        is_active INTEGER DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
     conn.commit()
 
-    # Seed demo caregiver and patient if not exists
-    cursor.execute("SELECT id FROM caregivers WHERE email = ?", ("pooja.rao@care.in",))
-    existing_cg = cursor.fetchone()
-    if not existing_cg:
-        # Create demo caregiver
-        cg_id = "CG-" + secrets.token_hex(3).upper()
-        p_hash, p_salt = hash_secret("password123")
-        cursor.execute(
-            "INSERT INTO caregivers (id, name, email, password_hash, salt, phone, relationship) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (cg_id, "Pooja Rao", "pooja.rao@care.in", p_hash, p_salt, "+91 98450 12345", "Daughter")
-        )
+    # --- AUTO-SEED ADMIN ON BOOT (Guarantees Admin survives restarts on Render) ---
+    default_admin_user = os.environ.get("ADMIN_USERNAME", "pooja").strip().lower()
+    default_admin_pass = os.environ.get("ADMIN_PASSWORD", "1234").strip()
+    default_admin_name = os.environ.get("ADMIN_NAME", "Pooja (Super Admin)").strip()
 
-        # Create demo patient 1
-        pat1_id = "PAT-101"
-        pin_hash1, pin_salt1 = hash_secret("1234")
-        cursor.execute(
-            "INSERT INTO patients (id, name, age, pin_hash, salt, primary_language, cognitive_stage, diopter, streak_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (pat1_id, "Ramachandra Rao", 76, pin_hash1, pin_salt1, "en", "Mild Cognitive Impairment (Early Stage)", "+1.5", 14)
-        )
+    cursor.execute("SELECT id FROM admins WHERE username = ?", (default_admin_user,))
+    existing_admin = cursor.fetchone()
 
-        # Create demo patient 2 (to showcase multi-patient switching)
-        pat2_id = "PAT-102"
-        pin_hash2, pin_salt2 = hash_secret("5678")
+    if not existing_admin:
+        admin_id = "ADM-001"
+        p_hash, p_salt = hash_secret(default_admin_pass)
         cursor.execute(
-            "INSERT INTO patients (id, name, age, pin_hash, salt, primary_language, cognitive_stage, diopter, streak_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (pat2_id, "Kamala Devi", 72, pin_hash2, pin_salt2, "hi", "Mild Memory Decline", "+2.0", 5)
+            "INSERT INTO admins (id, username, password_hash, salt, name, role) VALUES (?, ?, ?, ?, ?, ?)",
+            (admin_id, default_admin_user, p_hash, p_salt, default_admin_name, "Super Admin")
         )
-
-        # Link both patients to the demo caregiver
+        conn.commit()
+        print(f"[SMARAN DB] Auto-seeded Admin '{default_admin_user}' on startup.")
+    else:
+        # Keep credentials up to date
+        p_hash, p_salt = hash_secret(default_admin_pass)
         cursor.execute(
-            "INSERT INTO caregiver_patient_links (id, caregiver_id, patient_id, role_type) VALUES (?, ?, ?, ?)",
-            ("LNK-1", cg_id, pat1_id, "PRIMARY")
+            "UPDATE admins SET password_hash = ?, salt = ? WHERE username = ?",
+            (p_hash, p_salt, default_admin_user)
         )
-        cursor.execute(
-            "INSERT INTO caregiver_patient_links (id, caregiver_id, patient_id, role_type) VALUES (?, ?, ?, ?)",
-            ("LNK-2", cg_id, pat2_id, "PRIMARY")
-        )
-
         conn.commit()
 
     conn.close()
