@@ -84,6 +84,7 @@ export default function PatternTapPage() {
 
   useEffect(() => {
     startNewGame();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handlePadClick = (padId) => {
