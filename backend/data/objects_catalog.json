@@ -1,0 +1,77 @@
+[
+  {
+    "object_id": "japi_01",
+    "image_url": "assets/objects/japi.jpg",
+    "names": {
+      "en": "Bamboo Hat (Japi)",
+      "as": "জাপি",
+      "bn": "জাপি (বাঁশের টুপি)"
+    },
+    "audio_url": {
+      "en": "assets/audio/japi_en.mp3",
+      "as": "assets/audio/japi_as.mp3",
+      "bn": "assets/audio/japi_bn.mp3"
+    },
+    "category": "traditional_wear"
+  },
+  {
+    "object_id": "tea_leaves_02",
+    "image_url": "assets/objects/tea_leaves.jpg",
+    "names": {
+      "en": "Assam Tea Leaves",
+      "as": "চাহ পাত",
+      "bn": "চা পাতা"
+    },
+    "audio_url": {
+      "en": "assets/audio/tea_en.mp3",
+      "as": "assets/audio/tea_as.mp3",
+      "bn": "assets/audio/tea_bn.mp3"
+    },
+    "category": "agriculture"
+  },
+  {
+    "object_id": "gamosa_03",
+    "image_url": "assets/objects/gamosa.jpg",
+    "names": {
+      "en": "Gamosa (Traditional Towel)",
+      "as": "গামোচা",
+      "bn": "গামোছা"
+    },
+    "audio_url": {
+      "en": "assets/audio/gamosa_en.mp3",
+      "as": "assets/audio/gamosa_as.mp3",
+      "bn": "assets/audio/gamosa_bn.mp3"
+    },
+    "category": "attire"
+  },
+  {
+    "object_id": "bamboo_basket_04",
+    "image_url": "assets/objects/bamboo_basket.jpg",
+    "names": {
+      "en": "Bamboo Basket",
+      "as": "বাঁহৰ পাচি",
+      "bn": "বাঁশের ঝুড়ি"
+    },
+    "audio_url": {
+      "en": "assets/audio/bamboo_basket_en.mp3",
+      "as": "assets/audio/bamboo_basket_as.mp3",
+      "bn": "assets/audio/bamboo_basket_bn.mp3"
+    },
+    "category": "household"
+  },
+  {
+    "object_id": "horn_pepa_05",
+    "image_url": "assets/objects/pepa.jpg",
+    "names": {
+      "en": "Buffalo Horn Pepa (Flute)",
+      "as": "পেঁপা",
+      "bn": "পেপা বাঁশি"
+    },
+    "audio_url": {
+      "en": "assets/audio/pepa_en.mp3",
+      "as": "assets/audio/pepa_as.mp3",
+      "bn": "assets/audio/pepa_bn.mp3"
+    },
+    "category": "music"
+  }
+]

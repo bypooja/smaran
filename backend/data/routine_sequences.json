@@ -1,0 +1,62 @@
+[
+  {
+    "id": "morning_routine_en",
+    "title": "Morning Routine",
+    "language": "en",
+    "steps": [
+      "Wake up in the morning",
+      "Brush teeth and wash face",
+      "Eat breakfast",
+      "Take morning medication",
+      "Sit in morning sunlight"
+    ]
+  },
+  {
+    "id": "evening_routine_en",
+    "title": "Evening Routine",
+    "language": "en",
+    "steps": [
+      "Have evening tea",
+      "Turn on lights",
+      "Eat dinner",
+      "Brush teeth",
+      "Go to bed"
+    ]
+  },
+  {
+    "id": "morning_routine_as",
+    "title": "পুৱাৰ ৰুটিন",
+    "language": "as",
+    "steps": [
+      "পুৱা সাৰ পোৱা",
+      "দাঁত মজা আৰু মুখ ধোৱা",
+      "পুৱাৰ আহাৰ খোৱা",
+      "পুৱাৰ ঔষধ খোৱা",
+      "ৰ’দত বহা"
+    ]
+  },
+  {
+    "id": "evening_routine_as",
+    "title": "সন্ধিয়াৰ ৰুটিন",
+    "language": "as",
+    "steps": [
+      "সন্ধ্যাৰ চাহ",
+      "লাইট জ্বলোৱা",
+      "সন্ধিয়াৰ আহাৰ",
+      "দাঁত মজা",
+      "শুবলৈ যোৱা"
+    ]
+  },
+  {
+    "id": "morning_routine_bn",
+    "title": "সকালের রুটিন",
+    "language": "bn",
+    "steps": [
+      "ঘুম থেকে ওঠা",
+      "দাঁত ব্রাশ করা",
+      "সকালের প্রাতরাশ খাওয়া",
+      "সকালের ওষুধ খাওয়া",
+      "রোদে বসা"
+    ]
+  }
+]

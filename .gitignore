@@ -1,0 +1,85 @@
+# ==========================================
+# SMARAN - Master Root .gitignore
+# ==========================================
+
+# Environment Configuration
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+
+# Python & Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node.js & Frontend
+node_modules/
+.next/
+out/
+.pnp
+.pnp.js
+coverage/
+
+# Logs & Debugging
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Database & Storage
+*.sqlite3
+*.db-journal
+# smaran.db local state (optional)
+
+# OS & IDE
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*.sublime-workspace
+*.sublime-project
+
+# Vercel & Deployment
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Temporary Scratch Files
+scratch/
+*.tmp
+*.bak
