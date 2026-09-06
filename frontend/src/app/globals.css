@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+:root {
+  --primary: #2D7A62;
+  --primary-light: #3E9B7E;
+  --primary-dark: #1E5A47;
+  --primary-50: #EBF5F1;
+  --primary-100: #D3ECE2;
+  --primary-200: #A8D7C4;
+  
+  --sage: #8FC4A5;
+  --sage-light: #B5DEC6;
+  --sage-50: #EBF6F0;
+  
+  --peach: #F9C5A0;
+  --peach-light: #FDEBDD;
+  --peach-dark: #E69D6E;
+  --peach-50: #FFF6EF;
+  
+  --cream: #FAF9F7;
+  --cream-surface: #FFFFFF;
+  --cream-card: #FFFFFF;
+  --cream-muted: #F2EFE9;
+  
+  --text-primary: #1E2A24;
+  --text-secondary: #5A6B62;
+  --text-muted: #8A9B92;
+  
+  --border: #E2ECE7;
+  --border-strong: #C4D8CF;
+  
+  --success: #2E7D32;
+  --success-bg: #E8F5E9;
+  --warning: #ED6C02;
+  --warning-bg: #FFF3E0;
+  --danger: #D32F2F;
+  --danger-bg: #FFEBEE;
+  --info: #0288D1;
+  --info-bg: #E1F5FE;
+}
+
+/* High Contrast Mode - Maximum Legibility & WCAG AAA 7:1 Contrast */
+html.high-contrast, body.high-contrast {
+  background-color: #FFFFFF !important;
+  color: #000000 !important;
+  filter: contrast(115%);
+}
+
+html.high-contrast * {
+  border-color: #000000 !important;
+}
+
+html.high-contrast p,
+html.high-contrast span,
+html.high-contrast div,
+html.high-contrast label,
+html.high-contrast h1,
+html.high-contrast h2,
+html.high-contrast h3,
+html.high-contrast h4 {
+  color: #000000 !important;
+}
+
+html.high-contrast a,
+html.high-contrast button {
+  font-weight: 800 !important;
+}
+
+html.high-contrast .bg-\[\#2D7A62\],
+html.high-contrast .bg-primary {
+  background-color: #0B3D2E !important;
+  color: #FFFFFF !important;
+}
+
+html.high-contrast .text-white,
+html.high-contrast .bg-\[\#2D7A62\] *,
+html.high-contrast .bg-primary * {
+  color: #FFFFFF !important;
+}
+
+html.high-contrast .bg-white,
+html.high-contrast .bg-\[\#FAF9F7\],
+html.high-contrast .bg-\[\#FAFDFB\],
+html.high-contrast .bg-\[\#EBF5F1\],
+html.high-contrast .bg-\[\#FFF6EF\],
+html.high-contrast .bg-\[\#F4F9F6\] {
+  background-color: #FFFFFF !important;
+  border-width: 2px !important;
+  border-color: #000000 !important;
+}
+
+/* Standard, Unrestricted Document Viewport Scrolling */
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  overflow-y: scroll;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--cream);
+  color: var(--text-primary);
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-outfit), var(--font-inter), sans-serif;
+}
+
+.touch-target {
+  min-height: 48px;
+  min-width: 48px;
+}
+
+.card-shadow {
+  box-shadow: 0 4px 20px -2px rgba(45, 122, 98, 0.07), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
+}
+
+.card-shadow-hover {
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.card-shadow-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px -4px rgba(45, 122, 98, 0.12), 0 4px 10px -2px rgba(0, 0, 0, 0.05);
+}
+
+/* Recharts Measurement Span Safe Styling */
+span#recharts_measurement_span {
+  position: absolute !important;
+  top: -20000px !important;
+  left: 0px !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
