@@ -22,7 +22,8 @@ def generate_round(
     """
     Generates a memory game round with a target photo and distractor name options.
     """
-    photos = patient_photos if patient_photos and len(patient_photos) >= 3 else DEFAULT_DEMO_PHOTOS
+    is_custom = bool(patient_photos and len(patient_photos) >= 1)
+    photos = patient_photos if is_custom else DEFAULT_DEMO_PHOTOS
     
     target = random.choice(photos)
     target_name = target["person_name"]
@@ -48,7 +49,9 @@ def generate_round(
         "photo_id": target.get("photo_id"),
         "image_url": target.get("image_url"),
         "options": options,
-        "correct_name": target_name
+        "correct_name": target_name,
+        "is_custom_memory": is_custom,
+        "story": target.get("story", "")
     }
 
 def validate_attempt(

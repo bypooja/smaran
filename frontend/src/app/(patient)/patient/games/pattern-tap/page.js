@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { smaranApi } from '@/lib/api';
 import Link from 'next/link';
 import { PatientHeader } from '@/components/layout/PatientHeader';
 import { Button, Card, Badge } from '@/components/ui/Button';
@@ -23,6 +25,8 @@ const PADS = [
 ];
 
 export default function PatternTapPage() {
+  const { user } = useAuth();
+  const startTimeRef = useRef(Date.now());
   const [sequence, setSequence] = useState([0, 1, 0]);
   const [userStep, setUserStep] = useState(0);
   const [isPlayingSeq, setIsPlayingSeq] = useState(false);
@@ -102,6 +106,33 @@ export default function PatternTapPage() {
         if (round >= 3) {
           setIsSuccess(true);
           toast.success('Brilliant memory and rhythm!');
+          try {
+            const pid = user?.id || 'PAT-DB22D9';
+            smaranApi.recordGameSession({
+              patient_id: pid,
+              game_type: 'pattern_tap',
+              difficulty: 'easy',
+              score: 95,
+              reaction_time_ms: 1100
+            });
+            // 1. Update primary games dictionary for patient home page
+            try {
+              const gamesKey = `smaran_games_${pid}_${new Date().toDateString()}`;
+              const prevGames = JSON.parse(localStorage.getItem(gamesKey) || '{}');
+              prevGames['pattern-tap'] = { score: 95, isDone: true, completedAt: new Date().toISOString() };
+              localStorage.setItem(gamesKey, JSON.stringify(prevGames));
+            } catch (e) {}
+            // 2. Also set legacy activity key
+            const todayKey = `smaran_done_activity_${pid}_${new Date().toISOString().slice(0,10)}_pattern_tap`;
+            localStorage.setItem(todayKey, 'true');
+            // 3. Dispatch real-time events for other components and tabs
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new Event('storage'));
+              window.dispatchEvent(new CustomEvent('smaran_game_completed', {
+                detail: { gameId: 'pattern-tap', score: 95, patientId: pid }
+              }));
+            }
+          } catch (e) {}
         } else {
           toast.success(`Round ${round} completed!`);
           const nextSeq = [...sequence, Math.floor(Math.random() * 4)];

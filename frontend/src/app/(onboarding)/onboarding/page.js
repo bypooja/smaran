@@ -381,7 +381,7 @@ export default function OnboardingPage() {
                     value={formData.patientName}
                     onChange={(e) => setFormData({ ...formData, patientName: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#E2ECE7] focus:border-[#2D7A62] text-xs sm:text-sm font-semibold"
-                    placeholder="e.g. Ramachandra Rao"
+                    placeholder="e.g. Senior Name"
                   />
                 </div>
                 <div>
@@ -404,7 +404,7 @@ export default function OnboardingPage() {
                     value={formData.caregiverName}
                     onChange={(e) => setFormData({ ...formData, caregiverName: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#E2ECE7] focus:border-[#2D7A62] text-xs sm:text-sm font-semibold"
-                    placeholder="e.g. Pooja Rao"
+                    placeholder="e.g. Caregiver Name"
                   />
                 </div>
                 <div>

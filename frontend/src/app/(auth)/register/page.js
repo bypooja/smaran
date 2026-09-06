@@ -12,6 +12,8 @@ import {
   ShieldCheckIcon,
   HeartIcon,
   UserIcon,
+  EyeIcon,
+  EyeHiddenIcon,
 } from '@/components/ui/Icons';
 import toast from 'react-hot-toast';
 
@@ -20,6 +22,10 @@ export default function RegisterPage() {
   const { registerCaregiver, registerPatient } = useAuth();
   const [registerType, setRegisterType] = useState('self'); // 'self' or 'caregiver'
   const [loading, setLoading] = useState(false);
+  const [showSelfPin, setShowSelfPin] = useState(false);
+  const [showCgPassword, setShowCgPassword] = useState(false);
+  const [showPatientPin, setShowPatientPin] = useState(false);
+  const [showExistingPin, setShowExistingPin] = useState(false);
 
   // --- Senior Self-Registration State ---
   const [selfName, setSelfName] = useState('');
@@ -257,7 +263,7 @@ export default function RegisterPage() {
                   value={selfName}
                   onChange={(e) => setSelfName(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#E2ECE7] focus:border-[#2D7A62] focus:outline-none text-xs sm:text-sm font-medium"
-                  placeholder="e.g. Ramachandra Rao"
+                  placeholder="e.g. Senior Name"
                 />
               </div>
 
@@ -278,15 +284,25 @@ export default function RegisterPage() {
                   <label className="block text-xs font-bold text-[#1E2A24] mb-1.5">
                     4-Digit Safety PIN *
                   </label>
-                  <input
-                    type="password"
-                    maxLength={4}
-                    required
-                    value={selfPin}
-                    onChange={(e) => setSelfPin(e.target.value.replace(/\D/g, ''))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#E2ECE7] focus:border-[#2D7A62] focus:outline-none tracking-widest font-mono text-base font-bold text-center"
-                    placeholder="4 Digits"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showSelfPin ? "text" : "password"}
+                      maxLength={4}
+                      required
+                      value={selfPin}
+                      onChange={(e) => setSelfPin(e.target.value.replace(/\D/g, ''))}
+                      className="w-full px-3.5 py-2.5 pr-10 rounded-xl border-2 border-[#E2ECE7] focus:border-[#2D7A62] focus:outline-none tracking-widest font-mono text-base font-bold text-center"
+                      placeholder="4 Digits"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSelfPin(!showSelfPin)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5A6B62] hover:text-[#1E2A24] cursor-pointer p-1"
+                      aria-label={showSelfPin ? "Hide PIN" : "Show PIN"}
+                    >
+                      {showSelfPin ? <EyeHiddenIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -373,7 +389,7 @@ export default function RegisterPage() {
                     value={cgName}
                     onChange={(e) => setCgName(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#E2ECE7] focus:border-[#2D7A62] focus:outline-none text-xs sm:text-sm font-medium"
-                    placeholder="e.g. Priya Rao"
+                    placeholder="e.g. Caregiver Name"
                   />
                 </div>
                 <div>
@@ -413,14 +429,24 @@ export default function RegisterPage() {
                   <label className="block text-xs font-bold text-[#1E2A24] mb-1.5">
                     Account Password *
                   </label>
-                  <input
-                    type="password"
-                    required
-                    value={cgPassword}
-                    onChange={(e) => setCgPassword(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#E2ECE7] focus:border-[#2D7A62] focus:outline-none text-xs sm:text-sm font-medium"
-                    placeholder="Min 6 characters"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showCgPassword ? "text" : "password"}
+                      required
+                      value={cgPassword}
+                      onChange={(e) => setCgPassword(e.target.value)}
+                      className="w-full px-3.5 py-2.5 pr-10 rounded-xl border-2 border-[#E2ECE7] focus:border-[#2D7A62] focus:outline-none text-xs sm:text-sm font-medium"
+                      placeholder="Min 6 characters"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCgPassword(!showCgPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5A6B62] hover:text-[#1E2A24] cursor-pointer p-1"
+                      aria-label={showCgPassword ? "Hide password" : "Show password"}
+                    >
+                      {showCgPassword ? <EyeHiddenIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -498,7 +524,7 @@ export default function RegisterPage() {
                                 required={addPatientNow && patientMode === 'new'}
                                 value={patientName}
                                 onChange={(e) => setPatientName(e.target.value)}
-                                placeholder="e.g. Ramachandra Rao"
+                                placeholder="e.g. Senior Name"
                                 className="w-full px-3 py-2 rounded-xl border border-[#E2ECE7] text-xs font-medium focus:border-[#2D7A62] focus:outline-none"
                               />
                             </div>
@@ -519,15 +545,25 @@ export default function RegisterPage() {
                                 <label className="block text-[11px] font-bold text-[#1E2A24] mb-1">
                                   4-Digit PIN *
                                 </label>
-                                <input
-                                  type="password"
-                                  maxLength={4}
-                                  required={addPatientNow && patientMode === 'new'}
-                                  value={patientPin}
-                                  onChange={(e) => setPatientPin(e.target.value.replace(/\D/g, ''))}
-                                  placeholder="1234"
-                                  className="w-full px-3 py-2 rounded-xl border border-[#E2ECE7] text-xs font-mono font-bold tracking-widest text-center focus:border-[#2D7A62] focus:outline-none"
-                                />
+                                <div className="relative">
+                                  <input
+                                    type={showPatientPin ? "text" : "password"}
+                                    maxLength={4}
+                                    required={addPatientNow && patientMode === 'new'}
+                                    value={patientPin}
+                                    onChange={(e) => setPatientPin(e.target.value.replace(/\D/g, ''))}
+                                    placeholder="1234"
+                                    className="w-full px-3 py-2 pr-8 rounded-xl border border-[#E2ECE7] text-xs font-mono font-bold tracking-widest text-center focus:border-[#2D7A62] focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowPatientPin(!showPatientPin)}
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5A6B62] hover:text-[#1E2A24] cursor-pointer p-1"
+                                    aria-label={showPatientPin ? "Hide PIN" : "Show PIN"}
+                                  >
+                                    {showPatientPin ? <EyeHiddenIcon className="w-3.5 h-3.5" /> : <EyeIcon className="w-3.5 h-3.5" />}
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -585,15 +621,25 @@ export default function RegisterPage() {
                             <label className="block text-[11px] font-bold text-[#1E2A24] mb-1">
                               Senior 4-Digit PIN *
                             </label>
-                            <input
-                              type="password"
-                              maxLength={4}
-                              required={addPatientNow && patientMode === 'existing'}
-                              value={existingPatientPin}
-                              onChange={(e) => setExistingPatientPin(e.target.value.replace(/\D/g, ''))}
-                              placeholder="4-Digit PIN"
-                              className="w-full px-3 py-2 rounded-xl border border-[#E2ECE7] text-xs font-mono font-bold tracking-widest text-center focus:border-[#2D7A62] focus:outline-none"
-                            />
+                            <div className="relative">
+                              <input
+                                type={showExistingPin ? "text" : "password"}
+                                maxLength={4}
+                                required={addPatientNow && patientMode === 'existing'}
+                                value={existingPatientPin}
+                                onChange={(e) => setExistingPatientPin(e.target.value.replace(/\D/g, ''))}
+                                placeholder="4-Digit PIN"
+                                className="w-full px-3 py-2 pr-8 rounded-xl border border-[#E2ECE7] text-xs font-mono font-bold tracking-widest text-center focus:border-[#2D7A62] focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowExistingPin(!showExistingPin)}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5A6B62] hover:text-[#1E2A24] cursor-pointer p-1"
+                                aria-label={showExistingPin ? "Hide PIN" : "Show PIN"}
+                              >
+                                {showExistingPin ? <EyeHiddenIcon className="w-3.5 h-3.5" /> : <EyeIcon className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
                           </div>
                         </div>
                       )}

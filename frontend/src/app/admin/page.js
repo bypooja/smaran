@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { smaranApi } from '@/lib/api';
 import { Button, Card } from '@/components/ui/Button';
 import {
+  EyeIcon,
+  EyeHiddenIcon,
   ShieldCheckIcon,
   UserIcon,
   HeartIcon,
@@ -24,6 +26,7 @@ export default function AdminDashboardPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+  const [showAdminPass, setShowAdminPass] = useState(false);
 
   // Active View Tab
   const [activeTab, setActiveTab] = useState('overview'); // 'overview', 'patients', 'caregivers', 'admins', 'logs'
@@ -39,7 +42,7 @@ export default function AdminDashboardPage() {
     total_caregiver_patients: 0,
     total_admins: 1,
     total_game_sessions: 0,
-    total_reminders: 4,
+    total_reminders: 0,
   });
   const [patients, setPatients] = useState([]);
   const [caregivers, setCaregivers] = useState([]);
@@ -58,6 +61,7 @@ export default function AdminDashboardPage() {
   const [newAdminName, setNewAdminName] = useState('');
   const [newAdminRole, setNewAdminRole] = useState('Clinical Admin');
   const [addingAdmin, setAddingAdmin] = useState(false);
+  const [showNewAdminPass, setShowNewAdminPass] = useState(false);
 
   // Check saved session on mount
   useEffect(() => {
@@ -276,14 +280,24 @@ export default function AdminDashboardPage() {
                 <label className="block text-xs font-bold text-[#1E2A24] mb-1.5">
                   Admin Password *
                 </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#E2ECE7] focus:border-[#2D7A62] focus:outline-none text-xs sm:text-sm font-medium"
-                  placeholder="••••"
-                />
+                <div className="relative">
+                  <input
+                    type={showAdminPass ? "text" : "password"}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border-2 border-[#E2ECE7] focus:border-[#2D7A62] focus:outline-none text-xs sm:text-sm font-medium"
+                    placeholder="••••••••"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminPass(!showAdminPass)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5A6B62] hover:text-[#1E2A24] cursor-pointer p-1"
+                    aria-label={showAdminPass ? "Hide password" : "Show password"}
+                  >
+                    {showAdminPass ? <EyeHiddenIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <Button type="submit" size="md" fullWidth variant="primary" disabled={loginLoading}>
@@ -1005,14 +1019,24 @@ export default function AdminDashboardPage() {
                 <label className="block text-xs font-bold text-[#1E2A24] mb-1">
                   Admin Password *
                 </label>
-                <input
-                  type="password"
-                  required
-                  value={newAdminPassword}
-                  onChange={(e) => setNewAdminPassword(e.target.value)}
-                  placeholder="At least 4 characters"
-                  className="w-full px-3 py-2 rounded-xl border border-[#E2ECE7] text-xs font-medium focus:border-[#2D7A62] focus:outline-none"
-                />
+                <div className="relative">
+                  <input
+                    type={showNewAdminPass ? "text" : "password"}
+                    required
+                    value={newAdminPassword}
+                    onChange={(e) => setNewAdminPassword(e.target.value)}
+                    placeholder="At least 4 characters"
+                    className="w-full px-3 py-2 pr-8 rounded-xl border border-[#E2ECE7] text-xs font-medium focus:border-[#2D7A62] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewAdminPass(!showNewAdminPass)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5A6B62] hover:text-[#1E2A24] cursor-pointer p-1"
+                    aria-label={showNewAdminPass ? "Hide password" : "Show password"}
+                  >
+                    {showNewAdminPass ? <EyeHiddenIcon className="w-3.5 h-3.5" /> : <EyeIcon className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
               </div>
 
               <div>

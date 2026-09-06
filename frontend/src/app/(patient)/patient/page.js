@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { smaranApi } from '@/lib/api';
 import { PatientHeader } from '@/components/layout/PatientHeader';
 import { Footer } from '@/components/layout/Navbar';
 import { Button, Card, Badge, ProgressBar } from '@/components/ui/Button';
@@ -16,90 +17,260 @@ import {
   ArrowRightIcon,
   TrophyIcon,
   PillIcon,
+  VolumeHighIcon,
 } from '@/components/ui/Icons';
-import { mockData } from '@/lib/api';
 
 export default function PatientHomePage() {
   const { user } = useAuth();
+  const [reminders, setReminders] = useState([]);
+  const [memories, setMemories] = useState([]);
+  const [completedGames, setCompletedGames] = useState({});
+  const [dbStreak, setDbStreak] = useState(null);
+  const [weatherInfo, setWeatherInfo] = useState({
+    city: 'Bengaluru',
+    temp: '25°C',
+    phase: 'Morning Sanctuary',
+  });
 
-  const games = [
+  // Calculate real-time greeting based on actual local time
+  const now = new Date();
+  const hour = now.getHours();
+  const timeGreeting =
+    hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : hour < 21 ? 'Good Evening' : 'Good Night';
+  const sanctuaryPhase =
+    hour < 12 ? 'Morning Sanctuary' : hour < 17 ? 'Afternoon Sanctuary' : hour < 21 ? 'Evening Sanctuary' : 'Night Sanctuary';
+
+  // Capitalized patient name
+  const rawName = user?.name || 'Kamla';
+  const patientName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+  const patientId = user?.id || 'PAT-DB22D9';
+  const streak = dbStreak ?? user?.streak_days ?? user?.streakDays ?? 1;
+
+  // Real-time location and weather fetching
+  useEffect(() => {
+    // Check cached weather first
+    try {
+      const cached = sessionStorage.getItem('smaran_weather_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        setWeatherInfo((prev) => ({ ...prev, ...parsed, phase: sanctuaryPhase }));
+      }
+    } catch (e) {}
+
+    // Live Geolocation API
+    if (typeof window !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
+
+            // Fetch live temperature from Open-Meteo (free, HTTPS, fast)
+            let tempStr = '25°C';
+            try {
+              const wRes = await fetch(
+                `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`
+              );
+              if (wRes.ok) {
+                const wData = await wRes.json();
+                if (wData?.current?.temperature_2m !== undefined) {
+                  tempStr = `${Math.round(wData.current.temperature_2m)}°C`;
+                }
+              }
+            } catch (err) {
+              console.warn('Weather fetch failed', err);
+            }
+
+            // Reverse geocode to get city name
+            let cityStr = 'Bengaluru';
+            try {
+              const gRes = await fetch(
+                `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`
+              );
+              if (gRes.ok) {
+                const gData = await gRes.json();
+                cityStr = gData.city || gData.locality || gData.principalSubdivision || 'Bengaluru';
+              }
+            } catch (err) {
+              console.warn('Geocoding fetch failed', err);
+            }
+
+            const updated = { city: cityStr, temp: tempStr, phase: sanctuaryPhase };
+            setWeatherInfo(updated);
+            sessionStorage.setItem('smaran_weather_cache', JSON.stringify(updated));
+          } catch (e) {
+            console.warn('Geolocation processing error', e);
+          }
+        },
+        () => {
+          // Fallback if permission not granted
+          setWeatherInfo((prev) => ({ ...prev, phase: sanctuaryPhase }));
+        },
+        { timeout: 6000 }
+      );
+    }
+  }, [sanctuaryPhase]);
+
+  // Load real reminders and memories for current patient
+  useEffect(() => {
+    smaranApi.getPatientReminders(patientId)
+      .then((res) => setReminders(res?.reminders || []))
+      .catch(() => setReminders([]));
+
+    smaranApi.getFamilyMemories(patientId)
+      .then((res) => setMemories(res?.memories || []))
+      .catch(() => setMemories([]));
+
+  }, [patientId]);
+
+  // Real-time synchronization of completed games & streak from SQLite + localStorage
+  const refreshGameStatus = React.useCallback(async () => {
+    let merged = {};
+    // 1. Read immediate offline/optimistic local data
+    try {
+      const todayKey = `smaran_games_${patientId}_${new Date().toDateString()}`;
+      const saved = localStorage.getItem(todayKey);
+      if (saved) {
+        merged = { ...JSON.parse(saved) };
+      }
+    } catch (e) {}
+
+    // 2. Fetch live data from SQLite backend
+    try {
+      const res = await smaranApi.getPatientTodayGames(patientId);
+      if (res?.completed_games) {
+        merged = { ...merged, ...res.completed_games };
+        // Sync merged state back to storage
+        try {
+          const todayKey = `smaran_games_${patientId}_${new Date().toDateString()}`;
+          localStorage.setItem(todayKey, JSON.stringify(merged));
+        } catch (e) {}
+      }
+      if (res?.streak_days) {
+        setDbStreak(res.streak_days);
+      }
+    } catch (e) {}
+
+    setCompletedGames(merged);
+  }, [patientId]);
+
+  // Polling and event-driven live synchronization
+  useEffect(() => {
+    refreshGameStatus();
+
+    const interval = setInterval(refreshGameStatus, 6000);
+    const onFocus = () => refreshGameStatus();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refreshGameStatus();
+    };
+
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('storage', onFocus);
+    window.addEventListener('smaran_game_completed', onFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('storage', onFocus);
+      window.removeEventListener('smaran_game_completed', onFocus);
+    };
+  }, [refreshGameStatus]);
+
+  const allGames = [
     {
+      id: 'memory-match',
       title: 'Memory Match Game',
       desc: 'Pair sacred diyas, marigold flowers, and familiar items.',
       href: '/patient/games/memory-match',
       icon: GameControllerIcon,
-      status: 'Completed',
-      score: '88%',
       voice: 'Memory match game. Tap to play pairing familiar items and pictures.',
     },
     {
+      id: 'pattern-tap',
       title: 'Pattern Tap Game',
       desc: 'Follow the gentle rhythm and tap the glowing chime stones.',
       href: '/patient/games/pattern-tap',
       icon: SparklesIcon,
-      status: 'Ready to Play',
-      score: null,
       voice: 'Pattern tap game. Follow the gentle sequence of soothing tones.',
     },
     {
+      id: 'daily-routine',
       title: 'Daily Routine Organizer',
       desc: 'Arrange your morning puja, breakfast, and walk in order.',
       href: '/patient/games/daily-routine',
       icon: ClockIcon,
-      status: 'Ready to Play',
-      score: null,
-      voice: 'Daily routine game. Put your morning activities in happy order.',
+      voice: 'Daily routine game. Put your daily activities in happy order.',
     },
     {
+      id: 'object-recognition',
       title: 'Object & Face Recognition',
-      desc: 'Recall familiar family faces and household items.',
+      desc: 'Recall familiar family faces and household keepsakes.',
       href: '/patient/games/object-recognition',
       icon: PhotoAlbumIcon,
-      status: 'Completed',
-      score: '94%',
       voice: 'Face and object recognition. Identify family members and cherished keepsakes.',
     },
   ];
+
+  const completedCount = Object.keys(completedGames).length;
+  const progressPercent = Math.round((completedCount / allGames.length) * 100);
+
+  // Latest family memory added by caregiver
+  const latestMemory = memories.length > 0 ? memories[0] : null;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF9F7]">
       <PatientHeader />
 
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 md:pb-12 w-full space-y-6 sm:space-y-8">
-        {/* Warm Welcome Banner */}
+        {/* Warm Real-Time Welcome Banner */}
         <div className="bg-gradient-to-r from-[#2D7A62] via-[#23634F] to-[#1E5A47] rounded-3xl p-5 sm:p-8 md:p-10 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
           <div className="space-y-2.5 max-w-2xl text-center md:text-left">
+            {/* Real-time Location and Weather */}
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EBF5F1]/20 text-[#F9C5A0] text-xs sm:text-sm font-bold border border-white/10">
               <SparklesIcon className="w-3.5 h-3.5" />
-              <span>Morning Sanctuary • Bengaluru, 26°C</span>
+              <span>
+                {weatherInfo.phase} • {weatherInfo.city}, {weatherInfo.temp}
+              </span>
             </div>
+
+            {/* Dynamic Greeting with Patient Name */}
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold font-outfit text-white leading-tight">
-              Good Morning, {user?.name || 'Ramachandra'} ji
+              {timeGreeting}, {patientName} ji
             </h1>
+
+            {/* Real-time Activity Summary & Streak */}
             <p className="text-sm sm:text-base text-[#E0F2E8] leading-relaxed">
-              Your mind is sharp and refreshed. You have already completed 2 activities today. Keep your 14-day streak shining!
+              {completedCount > 0
+                ? `You have completed ${completedCount} of ${allGames.length} activities today. Keep your ${streak}-day streak shining!`
+                : `Take your time and enjoy your gentle activities today. Keep your ${streak}-day streak shining!`}
             </p>
+
             <div className="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-2.5">
               <VoicePromptButton
-                text={`Good morning ${user?.name || 'Ramachandra'} ji. Today is a peaceful day. You have completed two games and have one morning walk coming up.`}
+                text={`${timeGreeting} ${patientName} ji. Today is a peaceful day in ${weatherInfo.city}. You have completed ${completedCount} brain activities, and you have ${reminders.length} reminders scheduled.`}
                 label="Read Summary"
                 size="md"
               />
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white/10 text-white text-xs sm:text-sm font-bold">
                 <TrophyIcon className="w-4 h-4 text-[#F9C5A0]" />
-                <span>14 Days Consistent</span>
+                <span>{streak} {streak === 1 ? 'Day' : 'Days'} Consistent</span>
               </span>
             </div>
           </div>
 
+          {/* Dynamic Progress Box */}
           <div className="w-full sm:w-44 h-auto sm:h-44 rounded-3xl bg-white/10 backdrop-blur-sm border-2 border-white/20 p-4 flex flex-col items-center justify-center text-center shrink-0">
-            <div className="text-3xl sm:text-4xl font-extrabold text-[#F9C5A0] font-outfit">2 / 3</div>
-            <span className="text-xs font-bold text-white mt-0.5">Daily Games Done</span>
-            <ProgressBar progress={66} color="peach" height="h-2" className="mt-2.5 w-full" />
+            <div className="text-3xl sm:text-4xl font-extrabold text-[#F9C5A0] font-outfit">
+              {completedCount} / {allGames.length}
+            </div>
+            <span className="text-xs font-bold text-white mt-0.5">Activities Done</span>
+            <ProgressBar progress={progressPercent} color="peach" height="h-2" className="mt-2.5 w-full" />
           </div>
         </div>
 
-        {/* Brain Training Games Section */}
+        {/* Brain Training Activities Section */}
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -117,12 +288,14 @@ export default function PatientHomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            {games.map((game) => {
+            {allGames.map((game) => {
               const Icon = game.icon;
-              const isDone = game.status === 'Completed';
+              const isDone = Boolean(completedGames[game.id]);
+              const score = completedGames[game.id]?.score;
+
               return (
                 <Card
-                  key={game.title}
+                  key={game.id}
                   hoverEffect
                   className={`p-5 sm:p-7 flex flex-col justify-between border-2 transition-all ${
                     isDone ? 'border-[#A8D7C4] bg-[#EBF5F1]/30' : 'border-[#E2ECE7] hover:border-[#2D7A62]'
@@ -134,7 +307,7 @@ export default function PatientHomePage() {
                         <Icon className="w-6 h-6" />
                       </div>
                       <Badge variant={isDone ? 'success' : 'peach'} size="sm">
-                        {isDone ? `Score: ${game.score}` : 'Ready to Play'}
+                        {isDone ? (score ? `Score: ${score}` : 'Completed') : 'Ready to Play'}
                       </Badge>
                     </div>
 
@@ -158,7 +331,7 @@ export default function PatientHomePage() {
           </div>
         </section>
 
-        {/* Bottom Split: Reminders & Memories */}
+        {/* Bottom Split: Reminders & Real Caregiver Memories */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
           {/* Reminders Card */}
           <Card className="p-5 sm:p-7 space-y-4">
@@ -173,36 +346,45 @@ export default function PatientHomePage() {
                 </div>
               </div>
               <Link href="/patient/reminders" className="text-xs font-bold text-[#2D7A62] hover:underline">
-                View All
+                View All ({reminders.length})
               </Link>
             </div>
 
             <div className="space-y-2.5">
-              {mockData.reminders.slice(0, 3).map((item) => (
-                <div
-                  key={item.id}
-                  className={`p-3 sm:p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
-                    item.taken ? 'bg-[#E8F5E9]/50 border-[#C8E6C9]' : 'bg-[#FFF6EF] border-[#F9C5A0]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                      item.taken ? 'bg-[#2E7D32] text-white' : 'border-2 border-[#A75A24] text-[#A75A24]'
-                    }`}>
-                      {item.taken ? <CheckIcon className="w-3.5 h-3.5" /> : item.time.split(' ')[0]}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-[#1E2A24] truncate">{item.title}</div>
-                      <span className="text-[10px] sm:text-xs text-[#5A6B62]">{item.time} • {item.category}</span>
-                    </div>
-                  </div>
-                  <VoicePromptButton text={item.voicePrompt} label="" size="sm" variant="ghost" />
+              {reminders.length === 0 ? (
+                <div className="p-4 text-center rounded-xl bg-[#FAF9F7] text-xs text-[#5A6B62]">
+                  No active medication or routine reminders scheduled right now.
                 </div>
-              ))}
+              ) : (
+                reminders.slice(0, 4).map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3 sm:p-3.5 rounded-2xl border flex items-center justify-between gap-3 bg-[#FFF6EF] border-[#F9C5A0]"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-xl bg-white border border-[#F9C5A0] flex items-center justify-center font-bold text-[11px] font-mono text-[#A75A24] shrink-0">
+                        {(item.time_str || item.time || '08:00 AM').split(' ')[0]}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-bold text-[#1E2A24] truncate">{item.title}</div>
+                        <span className="text-[10px] sm:text-xs text-[#5A6B62]">
+                          {item.time_str || item.time} • {item.category || 'Medication'}
+                        </span>
+                      </div>
+                    </div>
+                    <VoicePromptButton
+                      text={item.voice_prompt || item.voicePrompt || `Time for ${item.title}`}
+                      label=""
+                      size="sm"
+                      variant="ghost"
+                    />
+                  </div>
+                ))
+              )}
             </div>
           </Card>
 
-          {/* Nostalgic Memory Snippet */}
+          {/* Real Family Memory Snippet from Caregiver */}
           <Card className="p-5 sm:p-7 space-y-4 bg-gradient-to-br from-white to-[#FFF6EF] border-2 border-[#F9C5A0]">
             <div className="flex items-center justify-between border-b border-[#F9C5A0]/60 pb-3">
               <div className="flex items-center gap-2.5">
@@ -215,27 +397,66 @@ export default function PatientHomePage() {
                 </div>
               </div>
               <Link href="/patient/memories" className="text-xs font-bold text-[#A75A24] hover:underline">
-                Open Album
+                Open Album ({memories.length})
               </Link>
             </div>
 
-            <div className="space-y-2.5">
-              <div className="text-sm sm:text-base font-bold text-[#1E2A24]">{mockData.memories[0].title}</div>
-              <p className="text-xs sm:text-sm text-[#5A6B62] leading-relaxed italic line-clamp-3">
-                "{mockData.memories[0].audioStory}"
-              </p>
-              <div className="pt-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-[#2D7A62] bg-[#EBF5F1] px-2.5 py-0.5 rounded-full truncate">
-                  {mockData.memories[0].person} • {mockData.memories[0].year}
-                </span>
-                <VoicePromptButton
-                  text={mockData.memories[0].audioStory}
-                  label="Listen"
-                  size="sm"
-                  variant="peach"
-                />
+            {latestMemory ? (
+              <div className="space-y-3">
+                <div className="flex items-start gap-3">
+                  {/* Photo Thumbnail */}
+                  <div className="w-16 h-16 rounded-2xl bg-white border border-[#F9C5A0] overflow-hidden shrink-0 flex items-center justify-center">
+                    {latestMemory.photo_base64 ? (
+                      <img
+                        src={latestMemory.photo_base64}
+                        alt={latestMemory.person_name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <PhotoAlbumIcon className="w-8 h-8 text-[#2D7A62]" />
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <Badge variant="peach" size="sm">
+                      {latestMemory.relationship || 'Family'}
+                    </Badge>
+                    <h4 className="text-base font-bold text-[#1E2A24] font-outfit truncate mt-0.5">
+                      {latestMemory.person_name}
+                    </h4>
+                  </div>
+                </div>
+
+                <p className="text-xs sm:text-sm text-[#5A6B62] leading-relaxed italic line-clamp-3">
+                  "{latestMemory.story}"
+                </p>
+
+                <div className="pt-2 flex items-center justify-between gap-2 border-t border-[#F9C5A0]/40">
+                  <span className="text-[11px] font-bold text-[#2D7A62] bg-[#EBF5F1] px-2.5 py-0.5 rounded-full truncate">
+                    {latestMemory.relationship || 'Loved One'} • Family Album
+                  </span>
+                  <VoicePromptButton
+                    text={`This is ${latestMemory.person_name}, your loving ${latestMemory.relationship}. ${latestMemory.story}`}
+                    label="Listen"
+                    size="sm"
+                    variant="peach"
+                  />
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-2.5 py-3 text-center">
+                <p className="text-xs sm:text-sm text-[#5A6B62] leading-relaxed italic">
+                  "Ask your family caregiver to upload precious family photos and stories."
+                </p>
+                <div className="pt-2">
+                  <Link href="/patient/memories">
+                    <Button size="sm" variant="outline">
+                      Explore Album
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            )}
           </Card>
         </div>
       </main>

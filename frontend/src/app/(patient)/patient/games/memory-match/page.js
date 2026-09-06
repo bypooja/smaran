@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { smaranApi } from '@/lib/api';
 import Link from 'next/link';
 import { PatientHeader } from '@/components/layout/PatientHeader';
 import { Button, Card } from '@/components/ui/Button';
@@ -82,6 +84,8 @@ function CardGraphic({ type, color }) {
 }
 
 export default function MemoryMatchPage() {
+  const { user } = useAuth();
+  const startTimeRef = useRef(Date.now());
   const [cards, setCards] = useState([]);
   const [flipped, setFlipped] = useState([]);
   const [matched, setMatched] = useState([]);
@@ -130,6 +134,38 @@ export default function MemoryMatchPage() {
         if (matched.length + 1 === CARD_ITEMS.length) {
           setIsCompleted(true);
           toast.success('Outstanding! You matched all pairs!');
+          try {
+            const pid = user?.id || 'PAT-DB22D9';
+            const elapsed = Math.max(2, Math.round((Date.now() - startTimeRef.current) / 1000));
+            const calcScore = Math.max(75, Math.min(100, Math.round(100 - (moves - CARD_ITEMS.length) * 3)));
+            const reactionMs = Math.round((elapsed / Math.max(1, moves)) * 1000);
+            smaranApi.recordGameSession({
+              patient_id: pid,
+              game_type: 'memory_match',
+              difficulty: 'easy',
+              score: calcScore,
+              reaction_time_ms: reactionMs
+            });
+            // 1. Update primary games dictionary for patient home page
+            try {
+              const gamesKey = `smaran_games_${pid}_${new Date().toDateString()}`;
+              const prevGames = JSON.parse(localStorage.getItem(gamesKey) || '{}');
+              prevGames['memory-match'] = { score: calcScore, isDone: true, completedAt: new Date().toISOString() };
+              localStorage.setItem(gamesKey, JSON.stringify(prevGames));
+            } catch (e) {}
+            // 2. Also set legacy activity key
+            const todayKey = `smaran_done_activity_${pid}_${new Date().toISOString().slice(0,10)}_memory_match`;
+            localStorage.setItem(todayKey, 'true');
+            // 3. Dispatch real-time events for other components and tabs
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new Event('storage'));
+              window.dispatchEvent(new CustomEvent('smaran_game_completed', {
+                detail: { gameId: 'memory-match', score: calcScore, patientId: pid }
+              }));
+            }
+          } catch (err) {
+            console.error('Session record err:', err);
+          }
         }
       } else {
         setHint('Try another pair');

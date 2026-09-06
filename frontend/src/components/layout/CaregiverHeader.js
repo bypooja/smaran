@@ -101,7 +101,7 @@ export function CaregiverHeader() {
     { label: 'Family Photos', href: '/caregiver/family-photos', icon: PhotoAlbumIcon },
     { label: 'Reminders & Meds', href: '/caregiver/reminders', icon: BellIcon },
     { label: 'Clinical Reports', href: '/caregiver/reports', icon: FileTextIcon },
-    { label: 'Safety Alerts', href: '/caregiver/alerts', icon: AlertTriangleIcon, badge: '2 Active' },
+    { label: 'Safety Alerts', href: '/caregiver/alerts', icon: AlertTriangleIcon },
     { label: 'Settings', href: '/caregiver/settings', icon: SettingsIcon },
   ];
 
@@ -132,7 +132,7 @@ export function CaregiverHeader() {
                 <div>
                   <div className="text-[10px] uppercase font-bold text-[#5A6B62] leading-none">Active Patient</div>
                   <div className="text-xs sm:text-sm font-extrabold text-[#1E5A47] truncate max-w-[140px] sm:max-w-[200px]">
-                    {activePatient?.name || 'Ramachandra Rao'} ({activePatient?.id || 'PAT-101'})
+                    {activePatient?.name || 'Patient'} ({activePatient?.id || '--'})
                   </div>
                 </div>
                 <svg className={`w-4 h-4 text-[#2D7A62] transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -197,15 +197,7 @@ export function CaregiverHeader() {
 
           {/* Quick Actions */}
           <div className="flex items-center gap-3">
-            <Link
-              href="/patient"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFF6EF] border border-[#F9C5A0] text-[#A75A24] text-xs font-bold hover:bg-[#FDE8D8] transition-all cursor-pointer"
-            >
-              <UserIcon className="w-4 h-4" />
-              <span className="hidden sm:inline">Launch Senior Game Portal</span>
-              <span className="sm:hidden">Senior View</span>
-            </Link>
-
+            
             <button
               type="button"
               onClick={() => {

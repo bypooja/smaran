@@ -89,6 +89,14 @@ class SoundFX {
       osc.stop(this.ctx.currentTime + 0.4);
     } catch (e) {}
   }
+
+  playGentle() {
+    this.playHint();
+  }
+
+  playFanfare() {
+    this.playSuccess();
+  }
 }
 
 export const soundFX = new SoundFX();

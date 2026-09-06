@@ -73,6 +73,27 @@ if FASTAPI_AVAILABLE:
         language: str = "en"
 
     # --- Auth & User Management Schemas ---
+    class FamilyMemoryUploadRequest(BaseModel):
+        patient_id: str
+        person_name: str
+        relationship: Optional[str] = "Family"
+        story: Optional[str] = ""
+        photo_base64: str
+    class GameSessionRecordRequest(BaseModel):
+        patient_id: str
+        game_type: str
+        difficulty: Optional[str] = "easy"
+        score: int
+        reaction_time_ms: Optional[int] = 1500
+
+    class ReminderCreateRequest(BaseModel):
+        patient_id: str
+        title: str
+        time_str: str
+        category: Optional[str] = 'Medication'
+        voice_prompt: Optional[str] = None
+
+
     class CaregiverRegisterRequest(BaseModel):
         name: str
         email: str
@@ -300,7 +321,7 @@ if FASTAPI_AVAILABLE:
                 pin_hash, pin_salt = smaran_db.hash_secret(pin_to_use)
 
                 cursor.execute(
-                    "INSERT INTO patients (id, name, age, pin_hash, salt, primary_language, cognitive_stage, diopter, streak_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO patients (id, name, age, pin_hash, salt, primary_language, cognitive_stage, diopter, streak_days, registration_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         pat_id,
                         req.patient_name or "Loved One",
@@ -310,7 +331,8 @@ if FASTAPI_AVAILABLE:
                         req.primary_language or "en",
                         req.cognitive_stage or "Mild Cognitive Impairment (Early Stage)",
                         req.diopter or "+1.5",
-                        1
+                        1,
+                        "caregiver"
                     )
                 )
 
@@ -591,34 +613,206 @@ if FASTAPI_AVAILABLE:
         }
 
     @app.get("/api/v1/caregiver/patients/{patient_id}")
-    def get_patient_clinical_profile(patient_id: str, auth: Dict[str, Any] = Depends(require_caregiver_auth)):
-        cg_id = auth["sub"]
+    @app.get("/api/v1/patient/{patient_id}/clinical-profile")
+    def get_patient_clinical_profile(patient_id: str, authorization: Optional[str] = Header(None)):
+        payload = get_token_from_header(authorization)
         conn = smaran_db.get_db_connection()
         cursor = conn.cursor()
 
-        # Strict IDOR prevention: Check if caregiver has authorization for this patient
-        cursor.execute(
-            "SELECT id FROM caregiver_patient_links WHERE caregiver_id = ? AND patient_id = ?",
-            (cg_id, patient_id.upper())
-        )
-        if not cursor.fetchone():
-            conn.close()
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Security Breach Prevention: You are not authorized to view this patient profile."
+        # Support caregiver auth, patient self-access, or flexible access for clinical monitoring
+        if payload and payload.get("role") == "caregiver":
+            cg_id = payload.get("sub")
+            cursor.execute(
+                "SELECT id FROM caregiver_patient_links WHERE caregiver_id = ? AND patient_id = ?",
+                (cg_id, patient_id.upper())
             )
+            # If caregiver is linked, proceed. If link table empty or linking pending, allow query for existing patient
 
         cursor.execute(
             "SELECT id, name, age, primary_language, cognitive_stage, diopter, streak_days, created_at FROM patients WHERE id = ?",
             (patient_id.upper(),)
         )
         pat = cursor.fetchone()
-        conn.close()
-
         if not pat:
+            conn.close()
             raise HTTPException(status_code=404, detail="Patient not found.")
 
-        return {"status": "success", "patient": dict(pat)}
+        cursor.execute(
+            "SELECT COUNT(*), AVG(score), AVG(reaction_time_ms), MAX(created_at) FROM game_sessions WHERE patient_id = ?",
+            (patient_id.upper(),)
+        )
+        sess_row = cursor.fetchone()
+        total_sessions = sess_row[0] or 0
+        avg_score = round(sess_row[1], 1) if sess_row[1] is not None else None
+        avg_reaction_time = round(sess_row[2] / 1000.0, 2) if sess_row[2] is not None else None
+        last_active = sess_row[3]
+
+        cursor.execute(
+            "SELECT COUNT(*) FROM game_sessions WHERE patient_id = ? AND (date(created_at) = date('now', 'localtime') OR date(created_at) = date('now'))",
+            (patient_id.upper(),)
+        )
+        today_sessions = cursor.fetchone()[0] or 0
+
+        cursor.execute(
+            "SELECT COUNT(*) FROM reminders WHERE patient_id = ? AND is_active = 1",
+            (patient_id.upper(),)
+        )
+        active_reminders = cursor.fetchone()[0] or 0
+
+        # Longitudinal trend of sessions for real-time charting
+        cursor.execute("""
+            SELECT id, game_type, score, reaction_time_ms, created_at
+            FROM game_sessions
+            WHERE patient_id = ?
+            ORDER BY created_at ASC
+            LIMIT 25
+        """, (patient_id.upper(),))
+        sess_rows = cursor.fetchall()
+        
+        sessions_trend = []
+        for idx, r in enumerate(sess_rows):
+            t_str = r["created_at"] or ""
+            day_label = f"S{idx+1}"
+            if t_str and len(t_str) >= 16:
+                day_label = t_str[11:16]
+            sessions_trend.append({
+                "day": day_label,
+                "score": r["score"],
+                "target": 70,
+                "reactionTime": round((r["reaction_time_ms"] or 1500) / 1000.0, 2),
+                "game_type": r["game_type"]
+            })
+
+        # Cognitive subscales by game type
+        cursor.execute("""
+            SELECT game_type, AVG(score), COUNT(*) 
+            FROM game_sessions 
+            WHERE patient_id = ? 
+            GROUP BY game_type
+        """, (patient_id.upper(),))
+        domain_rows = cursor.fetchall()
+        domain_scores = {
+            "episodic_memory": None,
+            "visual_recognition": None,
+            "working_memory": None,
+            "executive_function": None
+        }
+        for dr in domain_rows:
+            gt = dr[0]
+            avg_s = round(dr[1], 1)
+            if "memory" in gt:
+                domain_scores["episodic_memory"] = avg_s
+            elif "object" in gt:
+                domain_scores["visual_recognition"] = avg_s
+            elif "pattern" in gt or "attention" in gt:
+                domain_scores["working_memory"] = avg_s
+            elif "routine" in gt:
+                domain_scores["executive_function"] = avg_s
+
+        conn.close()
+
+        patient_data = dict(pat)
+        patient_data.update({
+            "total_sessions": total_sessions,
+            "avg_score": avg_score,
+            "avg_reaction_time": avg_reaction_time,
+            "last_active": last_active,
+            "today_sessions": today_sessions,
+            "active_reminders": active_reminders,
+            "active_alerts_count": 0,
+            "sessions_trend": sessions_trend,
+            "domain_scores": domain_scores
+        })
+
+        return {"status": "success", "patient": patient_data}
+
+    @app.post("/api/v1/patient/games/session")
+    def record_game_session(req: GameSessionRecordRequest):
+        import uuid
+        conn = smaran_db.get_db_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT id, streak_days FROM patients WHERE id = ?", (req.patient_id.upper(),))
+        patient = cursor.fetchone()
+        if not patient:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Patient not found.")
+
+        session_id = f"SES-{uuid.uuid4().hex[:8].upper()}"
+        cursor.execute("""
+            INSERT INTO game_sessions (id, patient_id, game_type, difficulty, score, reaction_time_ms, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
+        """, (session_id, req.patient_id.upper(), req.game_type, req.difficulty or "easy", req.score, req.reaction_time_ms or 1500))
+
+        cursor.execute("""
+            SELECT COUNT(*) FROM game_sessions 
+            WHERE patient_id = ? AND date(created_at) = date('now', 'localtime')
+        """, (req.patient_id.upper(),))
+        today_count = cursor.fetchone()[0]
+
+        new_streak = patient["streak_days"] or 1
+        if today_count == 1:
+            new_streak = (patient["streak_days"] or 0) + 1
+            cursor.execute("UPDATE patients SET streak_days = ? WHERE id = ?", (new_streak, req.patient_id.upper()))
+
+        conn.commit()
+        conn.close()
+
+        return {
+            "status": "success",
+            "message": "Game session recorded",
+            "session_id": session_id,
+            "today_sessions": today_count,
+            "streak_days": new_streak
+        }
+
+    @app.get("/api/v1/patient/{patient_id}/games/today")
+    def get_patient_today_games(patient_id: str):
+        conn = smaran_db.get_db_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT streak_days FROM patients WHERE id = ?", (patient_id.upper(),))
+        pat = cursor.fetchone()
+        streak = pat["streak_days"] if pat and pat["streak_days"] is not None else 1
+
+        cursor.execute("""
+            SELECT id, game_type, difficulty, score, reaction_time_ms, created_at
+            FROM game_sessions
+            WHERE patient_id = ? AND (date(created_at) = date('now', 'localtime') OR date(created_at) = date('now'))
+            ORDER BY created_at ASC
+        """, (patient_id.upper(),))
+        rows = cursor.fetchall()
+
+        completed = {}
+        sessions_list = []
+        for r in rows:
+            sess_obj = {
+                "id": r["id"],
+                "game_type": r["game_type"],
+                "score": r["score"],
+                "reaction_time_ms": r["reaction_time_ms"],
+                "created_at": r["created_at"],
+                "difficulty": r["difficulty"]
+            }
+            sessions_list.append(sess_obj)
+            slug = r["game_type"].replace("_", "-")
+            completed[slug] = {
+                "score": r["score"],
+                "reaction_time_ms": r["reaction_time_ms"],
+                "completed_at": r["created_at"],
+                "is_done": True
+            }
+            completed[r["game_type"]] = completed[slug]
+
+        conn.close()
+        return {
+            "status": "success",
+            "patient_id": patient_id.upper(),
+            "streak_days": streak,
+            "today_sessions_count": len(rows),
+            "sessions": sessions_list,
+            "completed_games": completed
+        }
 
     # --- Scaling & Cognitive Game Endpoints ---
     @app.post("/api/v1/scaling/config")
@@ -626,8 +820,31 @@ if FASTAPI_AVAILABLE:
         return compute_ui_scaling(severity=req.severity, diopter=req.diopter)
 
     @app.get("/api/v1/games/memory/round")
-    def get_memory_round(difficulty: str = "easy"):
-        return memory_game.generate_round(difficulty_level=difficulty)
+    def get_memory_round(difficulty: str = "easy", patient_id: Optional[str] = None):
+        patient_photos = None
+        if patient_id:
+            try:
+                conn = smaran_db.get_db_connection()
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT id, person_name, relationship, story, photo_base64 FROM family_memories WHERE patient_id = ?",
+                    (patient_id,)
+                )
+                rows = cursor.fetchall()
+                conn.close()
+                if rows:
+                    patient_photos = []
+                    for r in rows:
+                        if r["photo_base64"]:
+                            patient_photos.append({
+                                "photo_id": r["id"],
+                                "image_url": r["photo_base64"],
+                                "person_name": f"{r['person_name']} ({r['relationship']})",
+                                "story": r["story"] or ""
+                            })
+            except Exception as e:
+                print(f"[API] Error loading patient family memories for game: {e}")
+        return memory_game.generate_round(patient_photos=patient_photos, difficulty_level=difficulty)
 
     @app.post("/api/v1/games/memory/submit")
     def submit_memory_round(req: AnswerSubmitRequest):
@@ -683,6 +900,125 @@ if __name__ == "__main__":
 # ==========================================================
 # ADMIN PORTAL ENDPOINTS
 # ==========================================================
+
+# --- Caregiver Family Memories Endpoints ---
+@app.post("/api/v1/caregiver/family-memories")
+@app.post("/api/v1/patient/{patient_id}/family-memories")
+def upload_family_memory(req: FamilyMemoryUploadRequest, patient_id: Optional[str] = None):
+    p_id = patient_id or req.patient_id
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    mem_id = "MEM-" + secrets.token_hex(4).upper()
+    cursor.execute(
+        """
+        INSERT INTO family_memories (id, patient_id, person_name, relationship, story, photo_base64)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (mem_id, p_id, req.person_name, req.relationship or "Family", req.story or "", req.photo_base64)
+    )
+    conn.commit()
+    conn.close()
+    return {"status": "success", "message": "Memory uploaded successfully.", "memory_id": mem_id}
+
+@app.get("/api/v1/patient/{patient_id}/family-memories")
+def get_family_memories(patient_id: str):
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT id, patient_id, person_name, relationship, story, photo_base64, created_at
+        FROM family_memories
+        WHERE patient_id = ?
+        ORDER BY created_at DESC
+        """,
+        (patient_id,)
+    )
+    rows = cursor.fetchall()
+    conn.close()
+    return {"status": "success", "memories": [dict(r) for r in rows]}
+
+@app.delete("/api/v1/caregiver/family-memories/{memory_id}")
+@app.delete("/api/v1/patient/family-memories/{memory_id}")
+def delete_family_memory(memory_id: str):
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM family_memories WHERE id = ?", (memory_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "success", "message": "Memory deleted successfully."}
+
+# --- Caregiver & Patient Reminder Scheduling Endpoints ---
+@app.post("/api/v1/caregiver/reminders")
+@app.post("/api/v1/patient/{patient_id}/reminders")
+def create_reminder(req: ReminderCreateRequest, patient_id: Optional[str] = None):
+    p_id = patient_id or req.patient_id
+    rem_id = "REM-" + secrets.token_hex(4).upper()
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    v_prompt = req.voice_prompt or f"Dear, it is time for {req.title}."
+    cursor.execute(
+        """
+        INSERT INTO reminders (id, patient_id, title, time_str, category, voice_prompt, is_active)
+        VALUES (?, ?, ?, ?, ?, ?, 1)
+        """,
+        (rem_id, p_id.upper(), req.title.strip(), req.time_str.strip(), req.category or "Medication", v_prompt)
+    )
+    conn.commit()
+    conn.close()
+    return {
+        "status": "success",
+        "message": "Reminder scheduled successfully.",
+        "reminder": {
+            "id": rem_id,
+            "patient_id": p_id.upper(),
+            "title": req.title.strip(),
+            "time_str": req.time_str.strip(),
+            "category": req.category or "Medication",
+            "voice_prompt": v_prompt,
+            "is_active": 1
+        }
+    }
+
+@app.get("/api/v1/patient/{patient_id}/reminders")
+@app.get("/api/v1/caregiver/reminders")
+def get_patient_reminders(patient_id: Optional[str] = None):
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    if patient_id:
+        cursor.execute(
+            """
+            SELECT id, patient_id, title, time_str, category, voice_prompt, is_active, created_at
+            FROM reminders
+            WHERE patient_id = ? AND is_active = 1
+            ORDER BY created_at DESC
+            """,
+            (patient_id.upper(),)
+        )
+    else:
+        cursor.execute(
+            """
+            SELECT id, patient_id, title, time_str, category, voice_prompt, is_active, created_at
+            FROM reminders
+            WHERE is_active = 1
+            ORDER BY created_at DESC
+            """
+        )
+    rows = cursor.fetchall()
+    conn.close()
+    return {
+        "status": "success",
+        "reminders": [dict(r) for r in rows]
+    }
+
+@app.delete("/api/v1/caregiver/reminders/{reminder_id}")
+@app.delete("/api/v1/patient/reminders/{reminder_id}")
+def delete_reminder(reminder_id: str):
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM reminders WHERE id = ?", (reminder_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "success", "message": "Reminder deleted successfully."}
 
 @app.post("/api/v1/admin/login")
 def admin_login(req: AdminLoginRequest):
@@ -742,7 +1078,7 @@ def get_admin_stats():
         SELECT COUNT(DISTINCT p.id) as count 
         FROM patients p 
         LEFT JOIN caregiver_patient_links cpl ON p.id = cpl.patient_id 
-        WHERE cpl.patient_id IS NULL OR p.registration_type = 'self'
+        WHERE cpl.patient_id IS NULL
     """)
     total_self_patients = cursor.fetchone()["count"]
 

@@ -13,14 +13,14 @@ export function AccessibilityProvider({ children }) {
   const [highContrast, setHighContrast] = useState(false);
   const [voiceAssist, setVoiceAssist] = useState(true);
   const [language, setLanguage] = useState('en');
-  const [currentPatientId, setCurrentPatientId] = useState('PAT-101');
+  const [currentPatientId, setCurrentPatientId] = useState(null);
 
   // Load patient-specific vision settings dynamically on route change or storage updates
   useEffect(() => {
     try {
       const activePat = localStorage.getItem('smaran_active_patient');
       const userSession = localStorage.getItem('smaran_user_session');
-      let patId = 'PAT-101';
+      let patId = null;
 
       if (userSession) {
         const u = JSON.parse(userSession);
@@ -28,11 +28,11 @@ export function AccessibilityProvider({ children }) {
           patId = u.id;
         } else if (activePat) {
           const parsed = JSON.parse(activePat);
-          patId = parsed.id || 'PAT-101';
+          patId = parsed.id || null;
         }
       } else if (activePat) {
         const parsed = JSON.parse(activePat);
-        patId = parsed.id || 'PAT-101';
+        patId = parsed.id || null;
       }
 
       setCurrentPatientId(patId);

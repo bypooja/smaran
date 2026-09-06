@@ -18,6 +18,11 @@ export default function PatientProfilePage() {
   const { user } = useAuth();
   const { highContrast, toggleHighContrast, voiceAssist, setVoiceAssist } = useAccessibility();
 
+  const streak = user?.streak_days || user?.streakDays || 1;
+  const rawName = user?.name || 'Kamla';
+  const displayName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+  const patientAge = user?.age || 70;
+
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF9F7]">
       <PatientHeader />
@@ -39,7 +44,7 @@ export default function PatientProfilePage() {
           </div>
 
           <VoicePromptButton
-            text={`Profile settings for ${user?.name || 'Loved One'}. You have completed 14 consecutive days of daily brain exercises.`}
+            text={`Profile settings for ${displayName}. You have kept a ${streak} day consistent streak.`}
             label="Read Profile"
             size="sm"
           />
@@ -50,13 +55,13 @@ export default function PatientProfilePage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E2ECE7]">
             <div className="flex items-center gap-4">
               <div className="w-14 h-14 rounded-2xl bg-[#EBF5F1] text-[#2D7A62] border-2 border-[#2D7A62] flex items-center justify-center text-xl font-black font-outfit">
-                {user?.name?.slice(0, 2).toUpperCase() || 'RR'}
+                {displayName.slice(0, 2).toUpperCase()}
               </div>
               <div>
-                <h2 className="text-lg sm:text-xl font-bold text-[#1E2A24]">{user?.name || 'Ramachandra Rao'}</h2>
+                <h2 className="text-lg sm:text-xl font-bold text-[#1E2A24]">{displayName}</h2>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <Badge variant="teal" size="sm">Patient ID: {user?.id || 'PAT-101'}</Badge>
-                  <Badge variant="peach" size="sm">Age {user?.age || 76}</Badge>
+                  <Badge variant="teal" size="sm">Patient ID: {user?.id || 'PAT-DB22D9'}</Badge>
+                  <Badge variant="peach" size="sm">Age {patientAge}</Badge>
                 </div>
               </div>
             </div>
@@ -64,7 +69,7 @@ export default function PatientProfilePage() {
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-[#2E7D32] bg-[#E8F5E9] px-3 py-1 rounded-full flex items-center gap-1.5">
                 <TrophyIcon className="w-4 h-4 text-[#2E7D32]" />
-                <span>14 Day Streak</span>
+                <span>{streak} {streak === 1 ? 'Day' : 'Days'} Streak</span>
               </span>
             </div>
           </div>
@@ -106,11 +111,11 @@ export default function PatientProfilePage() {
           <div className="p-4 rounded-xl bg-[#FFF6EF] border border-[#F9C5A0] flex items-center justify-between gap-3">
             <div>
               <span className="text-[10px] font-bold text-[#A75A24] uppercase">Connected Family Caregiver:</span>
-              <div className="text-xs sm:text-sm font-bold text-[#1E2A24]">{user?.caregiverName || 'Pooja Rao (Daughter)'}</div>
+              <div className="text-xs sm:text-sm font-bold text-[#1E2A24]">{user?.caregiverName || 'Family Caregiver'}</div>
             </div>
 
             <a
-              href={`tel:${user?.caregiverPhone || '+919845012345'}`}
+              href={`tel:${user?.caregiverPhone || ''}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2D7A62] text-white text-xs font-bold shadow-xs hover:bg-[#23634F] transition-all"
             >
               <PhoneIcon className="w-4 h-4 text-white" />

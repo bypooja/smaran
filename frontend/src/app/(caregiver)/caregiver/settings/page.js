@@ -13,7 +13,7 @@ import toast from 'react-hot-toast';
 
 export default function CaregiverSettingsPage() {
   const { user } = useAuth();
-  const [phone, setPhone] = useState(user?.caregiverPhone || '+91 98450 12345');
+  const [phone, setPhone] = useState(user?.caregiverPhone || '');
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [smsAlerts, setSmsAlerts] = useState(true);
 
@@ -45,7 +45,7 @@ export default function CaregiverSettingsPage() {
               <input
                 type="text"
                 disabled
-                value={user?.name || 'Pooja Rao'}
+                value={user?.name || 'Caregiver'}
                 className="w-full px-4 py-2.5 rounded-xl border border-[#E2ECE7] bg-[#FAF9F7] font-semibold text-sm"
               />
             </div>

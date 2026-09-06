@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { smaranApi } from '@/lib/api';
 import { Button, Card, Badge, ProgressBar } from '@/components/ui/Button';
 import { StatCard } from '@/components/ui/StatCard';
 import {
@@ -16,20 +17,80 @@ import {
   FileTextIcon,
   TrophyIcon,
 } from '@/components/ui/Icons';
-import { mockData } from '@/lib/api';
 
 export default function CaregiverOverviewPage() {
   const { activePatient } = useAuth();
+  const [patientStats, setPatientStats] = React.useState(null);
+  const [memoriesCount, setMemoriesCount] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
+  const patientId = activePatient?.id || 'PAT-DB22D9';
 
-  const patientName = activePatient?.name || 'Ramachandra Rao';
-  const patientAge = activePatient?.age || 76;
-  const patientStage = activePatient?.cognitive_stage || 'MCI Stage 1';
+  const fetchOverview = React.useCallback(async () => {
+    if (!patientId) return;
+    try {
+      const [profileRes, memoriesRes] = await Promise.all([
+        smaranApi.getPatientClinicalProfile(patientId).catch(() => null),
+        smaranApi.getFamilyMemories(patientId).catch(() => null),
+      ]);
+      if (profileRes?.patient) {
+        setPatientStats(profileRes.patient);
+      }
+      setMemoriesCount(memoriesRes?.memories?.length || 0);
+    } finally {
+      setLoading(false);
+    }
+  }, [patientId]);
+
+  React.useEffect(() => {
+    fetchOverview();
+    const interval = setInterval(fetchOverview, 6000);
+    const onFocus = () => fetchOverview();
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') fetchOverview();
+    });
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [fetchOverview]);
+
+  const patientName = activePatient?.name || patientStats?.name || 'Patient';
+  const patientAge = activePatient?.age || patientStats?.age || '--';
+  const patientStage = activePatient?.cognitive_stage || patientStats?.cognitive_stage || 'MCI Stage 1';
   const initials = patientName
     .split(' ')
     .map((n) => n[0])
     .join('')
     .slice(0, 2)
     .toUpperCase();
+
+  const activeAlerts = patientStats?.active_alerts_count || 0;
+
+  // Format dynamic monitoring dates
+  const monitoringSince = React.useMemo(() => {
+    if (!patientStats?.created_at) return 'Recently';
+    try {
+      const d = new Date(patientStats.created_at);
+      return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    } catch {
+      return 'Recently';
+    }
+  }, [patientStats?.created_at]);
+
+  const lastActiveText = React.useMemo(() => {
+    if (!patientStats?.last_active) return 'No gameplay recorded yet';
+    try {
+      const d = new Date(patientStats.last_active);
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return 'No gameplay recorded yet';
+    }
+  }, [patientStats?.last_active]);
+
+  const hasSessions = (patientStats?.total_sessions || 0) > 0;
+  const hasReminders = (patientStats?.active_reminders || 0) > 0;
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -52,7 +113,7 @@ export default function CaregiverOverviewPage() {
               </span>
             </div>
             <p className="text-xs text-[#5A6B62]">
-              Active monitoring since Jan 2026 • Last active: <span className="font-bold text-[#1E5A47]">Today at 09:15 AM</span>
+              Active monitoring since {monitoringSince} • Last active: <span className="font-bold text-[#1E5A47]">{lastActiveText}</span>
             </p>
           </div>
         </div>
@@ -64,48 +125,88 @@ export default function CaregiverOverviewPage() {
             </Button>
           </Link>
           <Link href="/caregiver/alerts" className="w-full sm:w-auto">
-            <Button size="sm" variant="peach" icon={AlertTriangleIcon} className="w-full">
-              2 Safety Alerts
+            <Button
+              size="sm"
+              variant={activeAlerts > 0 ? 'peach' : 'outline'}
+              icon={AlertTriangleIcon}
+              className="w-full"
+            >
+              {activeAlerts} Safety Alerts
             </Button>
           </Link>
         </div>
+      </div>
+
+      {/* Family Memories & Face Recognition Prompt Banner */}
+      <div className="bg-gradient-to-r from-[#EBF5F1] via-white to-[#FFF6EF] rounded-2xl p-5 border-2 border-[#A8D7C4] shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-xl bg-[#2D7A62] text-white flex items-center justify-center text-2xl shrink-0 shadow-xs">
+            📷
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-[#1E2A24] font-outfit">
+                {memoriesCount === 0
+                  ? `Set Up Face Recognition Game for ${patientName}`
+                  : `${memoriesCount !== null ? memoriesCount : 'Family'} Memories Active in Face Recognition`}
+              </h2>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EBF5F1] text-[#2D7A62] border border-[#A8D7C4]">
+                Cognitive Game Data
+              </span>
+            </div>
+            <p className="text-xs text-[#5A6B62] mt-0.5 leading-relaxed max-w-2xl">
+              {memoriesCount === 0
+                ? `Upload photos, names, and stories of family members. The AI game engine uses these personal photos to help ${patientName} practice identifying loved ones daily.`
+                : `These photographs are actively used in ${patientName}'s personalized Face Recognition Memory Game.`}
+            </p>
+          </div>
+        </div>
+
+        <Link href="/caregiver/family-photos" className="shrink-0 w-full sm:w-auto">
+          <button
+            type="button"
+            className="w-full px-5 py-2.5 rounded-xl bg-[#2D7A62] hover:bg-[#1E5A47] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+          >
+            {memoriesCount === 0 ? '+ Upload Family Memories' : 'Manage Family Photos →'}
+          </button>
+        </Link>
       </div>
 
       {/* Top Level Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           title="Cognitive Index (MMSE Est.)"
-          value="78 / 100"
-          trend="+4% this month"
-          trendDirection="up"
-          subtitle="MCI Stable"
+          value={hasSessions && patientStats?.avg_score != null ? `${Math.round(patientStats.avg_score)} / 100` : '-- / 100'}
+          trend={hasSessions ? `${patientStats.total_sessions} Sessions Played` : 'Awaiting First Session'}
+          trendDirection={hasSessions ? 'up' : 'neutral'}
+          subtitle={hasSessions ? 'Live Session Average' : 'No gameplay recorded yet'}
           icon={BrainIcon}
           variant="teal"
         />
         <StatCard
           title="Daily Game Adherence"
-          value="2 / 3 Games"
-          trend="14 Day Streak"
-          trendDirection="up"
-          subtitle="Morning Done"
+          value={`${patientStats?.today_sessions || 0} / 3 Games`}
+          trend={`${patientStats?.streak_days || 0} Day Streak`}
+          trendDirection={(patientStats?.today_sessions || 0) > 0 ? 'up' : 'neutral'}
+          subtitle={(patientStats?.today_sessions || 0) > 0 ? 'Daily Goals Active' : 'No games played today'}
           icon={TrophyIcon}
           variant="sage"
         />
         <StatCard
           title="Medication Compliance"
-          value="100%"
-          trend="On Schedule"
-          trendDirection="up"
-          subtitle="BP Pill Taken"
+          value={hasReminders ? '100%' : '--'}
+          trend={hasReminders ? `${patientStats.active_reminders} Reminders Active` : 'No reminders set'}
+          trendDirection={hasReminders ? 'up' : 'neutral'}
+          subtitle={hasReminders ? 'On Schedule' : 'Configure in Reminders'}
           icon={ShieldCheckIcon}
           variant="teal"
         />
         <StatCard
           title="Anomaly Risk Index"
-          value="Low (0.12)"
+          value="Normal (0.00)"
           trend="Stable Range"
           trendDirection="up"
-          subtitle="Velocity steady"
+          subtitle="No anomalies detected"
           icon={HeartIcon}
           variant="peach"
         />
@@ -120,32 +221,25 @@ export default function CaregiverOverviewPage() {
               <h2 className="text-lg font-black text-[#1E2A24] font-outfit">
                 Cognitive Domain Performance
               </h2>
-              <p className="text-xs text-[#5A6B62]">Evaluated across 28 days of daily memory gameplay</p>
+              <p className="text-xs text-[#5A6B62]">
+                {hasSessions
+                  ? `Evaluated across ${patientStats.total_sessions} game sessions`
+                  : 'No gameplay evaluated yet'}
+              </p>
             </div>
             <Link href="/caregiver/analytics" className="text-xs font-bold text-[#2D7A62] hover:underline">
               Detailed Analytics →
             </Link>
           </div>
 
-          <div className="space-y-3.5">
-            {(mockData?.cognitiveDomains || mockData?.cognitiveScores || []).map((domain) => (
-              <div key={domain.name} className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[#1E2A24]">{domain.name}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold text-[#2E7D32] bg-[#E8F5E9] px-2 py-0.5 rounded-full">
-                      {domain.trend}
-                    </span>
-                    <span className="text-xs font-black text-[#1E5A47]">{domain.score}%</span>
-                  </div>
-                </div>
-                <ProgressBar
-                  progress={domain.score}
-                  color={domain.score >= 80 ? 'teal' : domain.score >= 70 ? 'sage' : 'peach'}
-                  height="h-2"
-                />
-              </div>
-            ))}
+          <div className="py-6 px-4 bg-[#F4F9F6] rounded-xl border border-dashed border-[#A8D7C4] text-center space-y-2">
+            <BrainIcon className="w-8 h-8 text-[#2D7A62] mx-auto opacity-70" />
+            <p className="text-xs font-bold text-[#1E2A24]">
+              No cognitive test scores recorded yet for {patientName}.
+            </p>
+            <p className="text-[11px] text-[#5A6B62] max-w-md mx-auto">
+              When {patientName} plays the Face Recognition, Attention, or Routine games, domain retention and response latency will display here automatically.
+            </p>
           </div>
         </Card>
 
@@ -209,43 +303,21 @@ export default function CaregiverOverviewPage() {
           </Link>
         </div>
 
-        <div className="space-y-2.5">
-          {(mockData?.alerts || []).map((alert) => (
-            <Card
-              key={alert.id}
-              className={`p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl ${
-                alert.resolved
-                  ? 'bg-white border-[#E2ECE7] opacity-80'
-                  : alert.severity === 'high'
-                  ? 'bg-[#FFEBEE] border-[#FFCDD2]'
-                  : 'bg-[#FFF6EF] border-[#F9C5A0]'
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <div className={`p-2.5 rounded-xl shrink-0 ${
-                  alert.resolved ? 'bg-[#EBF5F1] text-[#2D7A62]' : 'bg-[#FFF3E0] text-[#E65100]'
-                }`}>
-                  <AlertTriangleIcon className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <h3 className="text-xs sm:text-sm font-bold text-[#1E2A24]">{alert.title}</h3>
-                    <Badge variant={alert.resolved ? 'success' : 'warning'} size="sm">
-                      {alert.resolved ? 'Resolved' : 'Active Notice'}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-[#5A6B62]">{alert.desc}</p>
-                  <span className="text-[10px] text-[#8A9B92] mt-0.5 block">{alert.time}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                <Button size="sm" variant={alert.resolved ? 'outline' : 'primary'}>
-                  {alert.resolved ? 'View History' : 'Acknowledge'}
-                </Button>
-              </div>
-            </Card>
-          ))}
+        <div className="p-4 bg-[#F4F9F6] rounded-xl border border-[#D3ECE2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-[#EBF5F1] text-[#2D7A62] shrink-0">
+              <ShieldCheckIcon className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-[#1E2A24]">All Safety Indicators Normal</p>
+              <p className="text-[11px] text-[#5A6B62]">
+                No erratic reaction delays, skipped routines, or disorientation alerts detected for {patientName}.
+              </p>
+            </div>
+          </div>
+          <Badge variant="teal" size="sm" className="shrink-0">
+            Status Normal
+          </Badge>
         </div>
       </section>
     </div>

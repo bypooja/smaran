@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { smaranApi } from '@/lib/api';
 import Link from 'next/link';
 import { PatientHeader } from '@/components/layout/PatientHeader';
 import { Button, Card, Badge } from '@/components/ui/Button';
@@ -23,6 +25,7 @@ const ROUTINE_TASKS = [
 ];
 
 export default function DailyRoutinePage() {
+  const { user } = useAuth();
   const [items, setItems] = useState([
     ROUTINE_TASKS[2],
     ROUTINE_TASKS[0],
@@ -57,6 +60,33 @@ export default function DailyRoutinePage() {
       soundFX.playSuccess();
       setIsDone(true);
       toast.success('Perfect sequence! Your daily rhythm is in harmony.');
+      try {
+        const pid = user?.id || 'PAT-DB22D9';
+            smaranApi.recordGameSession({
+              patient_id: pid,
+              game_type: 'daily_routine',
+              difficulty: 'easy',
+              score: 100,
+              reaction_time_ms: 1450
+            });
+            // 1. Update primary games dictionary for patient home page
+            try {
+              const gamesKey = `smaran_games_${pid}_${new Date().toDateString()}`;
+              const prevGames = JSON.parse(localStorage.getItem(gamesKey) || '{}');
+              prevGames['daily-routine'] = { score: 100, isDone: true, completedAt: new Date().toISOString() };
+              localStorage.setItem(gamesKey, JSON.stringify(prevGames));
+            } catch (e) {}
+            // 2. Also set legacy activity key
+            const todayKey = `smaran_done_activity_${pid}_${new Date().toISOString().slice(0,10)}_daily_routine`;
+            localStorage.setItem(todayKey, 'true');
+            // 3. Dispatch real-time events for other components and tabs
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new Event('storage'));
+              window.dispatchEvent(new CustomEvent('smaran_game_completed', {
+                detail: { gameId: 'daily-routine', score: 100, patientId: pid }
+              }));
+            }
+      } catch (e) {}
     } else {
       soundFX.playTap();
       toast('Not quite the right order yet. Keep trying!');

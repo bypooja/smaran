@@ -7,9 +7,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useAccessibility } from '@/context/AccessibilityContext';
 import { VoicePromptButton } from '@/components/ui/VoicePromptButton';
+import { ReminderAlarmModal } from '@/components/patient/ReminderAlarmModal';
 import {
   HomeIcon,
-  GameControllerIcon,
   PhotoAlbumIcon,
   BellIcon,
   UserIcon,
@@ -33,9 +33,9 @@ export function PatientHeader() {
     if (currentPath) setPathname(currentPath);
   }, [currentPath]);
 
+  // Clean navigation tabs: Brain Games tab removed as games are directly on the Today Hub
   const navItems = [
     { label: 'Today Hub', href: '/patient', icon: HomeIcon },
-    { label: 'Brain Games', href: '/patient/games/memory-match', icon: GameControllerIcon },
     { label: 'Family Album', href: '/patient/memories', icon: PhotoAlbumIcon },
     { label: 'Reminders', href: '/patient/reminders', icon: BellIcon },
     { label: 'My Profile', href: '/patient/profile', icon: UserIcon },
@@ -50,11 +50,14 @@ export function PatientHeader() {
 
   return (
     <>
+      {/* Real-time Reminder Pop-up Alarm Modal */}
+      <ReminderAlarmModal />
+
       {/* Top Header Bar */}
       <header className="sticky top-0 z-40 bg-white/98 backdrop-blur-md border-b border-[#E2ECE7] shadow-xs">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3">
           <div className="flex items-center justify-between gap-2">
-            {/* Brand Logo & Desktop Branding (Text hidden on mobile, visible on desktop) */}
+            {/* Brand Logo & Desktop Branding */}
             <Link href="/patient" className="flex items-center gap-2.5 shrink-0" title="SMARAN Sanctuary Home">
               <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#FAF9F7] p-1 border-2 border-[#2D7A62] shadow-xs flex items-center justify-center shrink-0">
                 <Image src="/logo.png" alt="SMARAN" width={40} height={40} className="object-contain" priority />
@@ -73,7 +76,7 @@ export function PatientHeader() {
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {/* Voice Prompt Assistant */}
               <VoicePromptButton
-                text={`Welcome ${user?.name || 'Loved One'}. Explore your daily brain games, memories, and reminders.`}
+                text={`Welcome ${user?.name || 'Loved One'}. Explore your daily activities, family memories, and reminders.`}
                 label="Read"
                 size="sm"
               />
@@ -156,7 +159,7 @@ export function PatientHeader() {
 
               {/* Call Caregiver Phone Button */}
               <a
-                href={`tel:${user?.caregiverPhone || '+919845012345'}`}
+                href={`tel:${user?.caregiverPhone || ''}`}
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#FFF6EF] border border-[#F9C5A0] text-[#A75A24] font-bold text-xs hover:bg-[#FDE8D8] transition-all shadow-xs"
                 title="Call Family Caregiver"
               >

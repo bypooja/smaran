@@ -13,7 +13,7 @@ import toast from 'react-hot-toast';
 
 export default function CaregiverGamesConfigPage() {
   const { activePatient } = useAuth();
-  const patientName = activePatient?.name || 'Ramachandra Rao';
+  const patientName = activePatient?.name || 'Patient';
 
   const [config, setConfig] = useState({
     memoryGridSize: '4',

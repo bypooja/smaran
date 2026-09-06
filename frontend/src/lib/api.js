@@ -24,59 +24,7 @@ apiClient.interceptors.request.use((config) => {
 });
 
 // Rich Mock Fallback Data (Clinical & Cognitive Metrics for Indian Context)
-export const mockData = {
-  patient: {
-    id: 'PAT-101',
-    name: 'Ramachandra Rao',
-    age: 76,
-    primary_language: 'en',
-    cognitive_stage: 'Mild Cognitive Impairment (Early Stage)',
-    diopter: '+1.5',
-    streak_days: 14,
-    avatarUrl: '/logo.png',
-  },
-  cognitiveScores: [
-    { name: 'Visual Recall & Faces', score: 84, trend: '+4%', status: 'Optimal' },
-    { name: 'Attention & Focus', score: 68, trend: '-3%', status: 'Monitoring' },
-    { name: 'Executive Function', score: 79, trend: '+6%', status: 'Good' },
-    { name: 'Orientation & Routine', score: 88, trend: '+1%', status: 'Optimal' },
-    { name: 'Language & Recognition', score: 71, trend: '-2%', status: 'Needs Support' },
-  ],
-  cognitiveDomains: [
-    { name: 'Visual Recall & Faces', score: 84, trend: '+4%', status: 'Optimal' },
-    { name: 'Attention & Focus', score: 68, trend: '-3%', status: 'Monitoring' },
-    { name: 'Executive Function', score: 79, trend: '+6%', status: 'Good' },
-    { name: 'Orientation & Routine', score: 88, trend: '+1%', status: 'Optimal' },
-    { name: 'Language & Recognition', score: 71, trend: '-2%', status: 'Needs Support' },
-  ],
-  weeklyTrends: [
-    { day: 'Mon', score: 72, target: 70, reactionTime: 2.4 },
-    { day: 'Tue', score: 75, target: 70, reactionTime: 2.2 },
-    { day: 'Wed', score: 74, target: 70, reactionTime: 2.3 },
-    { day: 'Thu', score: 79, target: 70, reactionTime: 1.9 },
-    { day: 'Fri', score: 77, target: 70, reactionTime: 2.1 },
-    { day: 'Sat', score: 81, target: 70, reactionTime: 1.8 },
-    { day: 'Sun', score: 84, target: 70, reactionTime: 1.7 },
-  ],
-  reminders: [
-    { id: 1, title: 'Morning Blood Pressure Medicine (Amlodipine 5mg)', time: '08:30 AM', category: 'Medication', taken: true, voicePrompt: 'Good morning Ramachandra ji. Please take your blood pressure medicine with warm water.' },
-    { id: 2, title: 'Gentle Garden Walk & Sunshine', time: '10:00 AM', category: 'Activity', taken: true, voicePrompt: 'Time for a peaceful 15 minute stroll in the garden.' },
-    { id: 3, title: 'Hydration & Coconut Water', time: '12:00 PM', category: 'Health', taken: false, voicePrompt: 'Time to drink a fresh glass of coconut water.' },
-    { id: 4, title: 'Memory Match Game Session', time: '04:30 PM', category: 'Brain Training', taken: false, voicePrompt: 'Lets spend 5 minutes recalling our favorite family pictures.' },
-    { id: 5, title: 'Night Multivitamin & Dinner', time: '08:00 PM', category: 'Medication', taken: false, voicePrompt: 'Dinner time with family followed by calcium tablet.' },
-  ],
-  alerts: [
-    { id: 'alt-1', severity: 'medium', title: 'Slowed Reaction Time Detected', desc: 'Reaction time increased by 35% on Pattern Tap Game at 11:15 AM today.', time: '2 hours ago', resolved: false },
-    { id: 'alt-2', severity: 'low', title: 'Missed Hydration Reminder', desc: '12:00 PM hydration prompt was dismissed without confirmation.', time: '1 hour ago', resolved: false },
-    { id: 'alt-3', severity: 'high', title: 'Night Wandering Sensor Trigger (Resolved)', desc: 'Living room motion detected at 02:45 AM. Re-oriented back to bed safely.', time: 'Yesterday', resolved: true },
-  ],
-  memories: [
-    { id: 'mem-1', title: 'Granddaughters Graduation Day', year: '2023', location: 'Bengaluru', person: 'Ananya (Granddaughter)', relation: 'Granddaughter', description: 'Ananya receiving her gold medal in Architecture from Indian Institute of Science.', audioStory: 'Do you remember how proud you were when Ananya waved from the podium in her black gown?' },
-    { id: 'mem-2', title: '50th Wedding Anniversary in Mysuru', year: '2019', location: 'Mysuru Palace Gardens', person: 'Savitri (Wife)', relation: 'Wife', description: 'Celebrating 50 golden years together surrounded by all children and grandchildren.', audioStory: 'You and Savitri wore silk Mysore sarees and dhotis, cutting the jasmine-scented cake.' },
-    { id: 'mem-3', title: 'Family Diwali Celebration', year: '2022', location: 'Home Courtyard', person: 'Entire Family', relation: 'Family', description: 'Lighting 108 earthen diyas in the ancestral courtyard with laughter.', audioStory: 'You taught little Arjun how to safely hold the sparkler under the mango tree.' },
-    { id: 'mem-4', title: 'Retirement as Chief Civil Engineer', year: '2010', location: 'Railway Headquarters', person: 'Colleagues & Pooja', relation: 'Daughter Pooja', description: 'Honoring 38 years of distinguished public service building railway bridges.', audioStory: 'Your department presented the brass locomotive trophy that sits in your study library.' },
-  ],
-};
+
 
 export const smaranApi = {
   checkHealth: async () => {
@@ -118,9 +66,34 @@ export const smaranApi = {
     return res.data;
   },
 
+  recordGameSession: async (sessionData) => {
+    try {
+      const res = await apiClient.post('/api/v1/patient/games/session', sessionData);
+      return res.data;
+    } catch (err) {
+      console.error('[API] Failed to record game session:', err);
+      return null;
+    }
+  },
+
   getPatientClinicalProfile: async (patientId) => {
-    const res = await apiClient.get(`/api/v1/caregiver/patients/${patientId}`);
-    return res.data;
+    try {
+      const res = await apiClient.get(`/api/v1/caregiver/patients/${patientId}`);
+      return res.data;
+    } catch (err) {
+      console.warn('[API] getPatientClinicalProfile fallback:', err.message);
+      return null;
+    }
+  },
+
+  getPatientTodayGames: async (patientId) => {
+    try {
+      const res = await apiClient.get(`/api/v1/patient/${patientId}/games/today`);
+      return res.data;
+    } catch (err) {
+      console.warn('[API] getPatientTodayGames fallback:', err.message);
+      return null;
+    }
   },
 
   getMemoryRound: async (difficulty = 'easy') => {
@@ -244,8 +217,43 @@ export const smaranApi = {
     }
   },
 
-  getCaregiverOverview: async () => {
-    return mockData;
+
+
+
+  // ==========================================
+  // FAMILY MEMORIES API
+  // ==========================================
+  uploadFamilyMemory: async (memoryData) => {
+    const res = await apiClient.post('/api/v1/caregiver/family-memories', memoryData);
+    return res.data;
+  },
+
+  getFamilyMemories: async (patientId) => {
+    const res = await apiClient.get(`/api/v1/patient/${patientId}/family-memories`);
+    return res.data;
+  },
+
+  deleteFamilyMemory: async (memoryId) => {
+    const res = await apiClient.delete(`/api/v1/caregiver/family-memories/${memoryId}`);
+    return res.data;
+  },
+
+  // ==========================================
+  // REMINDERS API
+  // ==========================================
+  getPatientReminders: async (patientId) => {
+    const res = await apiClient.get(`/api/v1/patient/${patientId}/reminders`);
+    return res.data;
+  },
+
+  addReminder: async (reminderData) => {
+    const res = await apiClient.post('/api/v1/caregiver/reminders', reminderData);
+    return res.data;
+  },
+
+  deleteReminder: async (reminderId) => {
+    const res = await apiClient.delete(`/api/v1/caregiver/reminders/${reminderId}`);
+    return res.data;
   },
 
   // ==========================================

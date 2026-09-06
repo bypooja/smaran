@@ -8,52 +8,9 @@ const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
-  const [user, setUser] = useState({
-    id: 'PAT-101',
-    name: 'Ramachandra Rao',
-    age: 76,
-    role: 'patient', // 'patient' or 'caregiver'
-    email: 'pooja.rao@care.in',
-    caregiverName: 'Pooja Rao',
-    caregiverPhone: '+91 98450 12345',
-    diopter: '+1.5',
-    cognitiveStage: 'Mild Cognitive Impairment (Early Stage)',
-    streakDays: 14,
-    avatarUrl: '/logo.png',
-  });
-
-  const [linkedPatients, setLinkedPatients] = useState([
-    {
-      id: 'PAT-101',
-      name: 'Ramachandra Rao',
-      age: 76,
-      primary_language: 'en',
-      cognitive_stage: 'Mild Cognitive Impairment (Early Stage)',
-      diopter: '+1.5',
-      streak_days: 14,
-      role_type: 'PRIMARY',
-    },
-    {
-      id: 'PAT-102',
-      name: 'Kamala Devi',
-      age: 72,
-      primary_language: 'hi',
-      cognitive_stage: 'Mild Memory Decline',
-      diopter: '+2.0',
-      streak_days: 5,
-      role_type: 'PRIMARY',
-    },
-  ]);
-
-  const [activePatient, setActivePatient] = useState({
-    id: 'PAT-101',
-    name: 'Ramachandra Rao',
-    age: 76,
-    primary_language: 'en',
-    cognitive_stage: 'Mild Cognitive Impairment (Early Stage)',
-    diopter: '+1.5',
-    streak_days: 14,
-  });
+  const [user, setUser] = useState(null);
+  const [linkedPatients, setLinkedPatients] = useState([]);
+  const [activePatient, setActivePatient] = useState(null);
 
   // Re-hydrate session from localStorage on mount
   useEffect(() => {
@@ -70,6 +27,7 @@ export function AuthProvider({ children }) {
     } catch {
       // Ignore parse error
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const saveSession = (newToken, newUser, patients = [], newActivePat = null) => {
@@ -161,17 +119,6 @@ export function AuthProvider({ children }) {
     localStorage.setItem('smaran_active_patient', JSON.stringify(patient));
   };
 
-  const switchRole = (newRole) => {
-    soundFX.playTap();
-    const updatedUser = {
-      ...user,
-      role: newRole,
-      name: newRole === 'caregiver' ? 'Pooja Rao (Caregiver)' : (activePatient?.name || 'Ramachandra Rao'),
-    };
-    setUser(updatedUser);
-    localStorage.setItem('smaran_user_session', JSON.stringify(updatedUser));
-  };
-
   const logout = () => {
     soundFX.playTap();
     setToken(null);
@@ -198,7 +145,6 @@ export function AuthProvider({ children }) {
         registerCaregiver,
         registerPatient,
         addPatient,
-        switchRole,
         logout,
         isCaregiver: user?.role === 'caregiver',
         isPatient: user?.role === 'patient',

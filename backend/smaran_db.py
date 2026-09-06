@@ -139,8 +139,24 @@ def init_database():
         title TEXT NOT NULL,
         time_str TEXT NOT NULL,
         category TEXT DEFAULT 'medication',
+        voice_prompt TEXT,
         is_active INTEGER DEFAULT 1,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
+
+    # Family Memories Table (photos, names, stories uploaded by caregivers)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS family_memories (
+        id TEXT PRIMARY KEY,
+        patient_id TEXT NOT NULL,
+        person_name TEXT NOT NULL,
+        relationship TEXT DEFAULT 'Family',
+        story TEXT DEFAULT '',
+        photo_base64 TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
     );
     """)
 

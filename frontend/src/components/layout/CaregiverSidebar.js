@@ -100,7 +100,7 @@ export function CaregiverSidebar({ children }) {
     { label: 'Family Photos', href: '/caregiver/family-photos', icon: PhotoAlbumIcon },
     { label: 'Reminders & Meds', href: '/caregiver/reminders', icon: BellIcon },
     { label: 'Clinical Reports', href: '/caregiver/reports', icon: FileTextIcon },
-    { label: 'Safety Alerts', href: '/caregiver/alerts', icon: AlertTriangleIcon, badge: '2 Active' },
+    { label: 'Safety Alerts', href: '/caregiver/alerts', icon: AlertTriangleIcon },
     { label: 'Portal Settings', href: '/caregiver/settings', icon: SettingsIcon },
   ];
 
@@ -142,10 +142,10 @@ export function CaregiverSidebar({ children }) {
                 <div className="w-2.5 h-2.5 rounded-full bg-[#2E7D32] animate-pulse shrink-0" />
                 <div className="min-w-0">
                   <div className="text-xs font-black text-[#1E5A47] truncate">
-                    {activePatient?.name || 'Ramachandra Rao'}
+                    {activePatient?.name || 'Patient'}
                   </div>
                   <div className="text-[10px] text-[#5A6B62] font-mono">
-                    {activePatient?.id || 'PAT-101'} • Age {activePatient?.age || 76}
+                    {activePatient?.id || '--'} • Age {activePatient?.age || '--'}
                   </div>
                 </div>
               </div>
@@ -238,15 +238,7 @@ export function CaregiverSidebar({ children }) {
 
         {/* Sidebar Footer Controls */}
         <div className="pt-3 border-t border-[#E2ECE7] space-y-2.5">
-          {/* Quick Launch Senior Game Sanctuary */}
-          <Link
-            href="/patient"
-            className="w-full flex items-center justify-center gap-1.5 p-2 rounded-xl bg-[#FFF6EF] border border-[#F9C5A0] text-[#A75A24] text-xs font-bold hover:bg-[#FDE8D8] transition-all"
-          >
-            <GameControllerIcon className="w-4 h-4" />
-            <span>Launch Senior Sanctuary</span>
-          </Link>
-
+          
           {/* User Profile & Sign Out */}
           <div className="flex items-center justify-between p-2 rounded-xl bg-[#FAF9F7] border border-[#E2ECE7]">
             <div className="flex items-center gap-2 min-w-0">
@@ -254,7 +246,7 @@ export function CaregiverSidebar({ children }) {
                 {user?.name?.charAt(0) || 'P'}
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-[#1E2A24] truncate">{user?.name || 'Pooja Rao'}</div>
+                <div className="text-xs font-bold text-[#1E2A24] truncate">{user?.name || 'Caregiver'}</div>
                 <div className="text-[10px] text-[#5A6B62] truncate">{user?.email || 'Caregiver'}</div>
               </div>
             </div>
@@ -292,13 +284,7 @@ export function CaregiverSidebar({ children }) {
           </Link>
 
           <div className="flex items-center gap-2">
-            <Link
-              href="/patient"
-              className="px-2.5 py-1 rounded-lg bg-[#FFF6EF] border border-[#F9C5A0] text-[#A75A24] text-xs font-bold flex items-center gap-1"
-            >
-              <GameControllerIcon className="w-3.5 h-3.5" />
-              <span>Sanctuary</span>
-            </Link>
+            
 
             <button
               type="button"
@@ -338,8 +324,8 @@ export function CaregiverSidebar({ children }) {
               {/* Active Loved One in Mobile Drawer */}
               <div className="p-2.5 bg-[#EBF5F1] rounded-xl border border-[#A8D7C4]">
                 <div className="text-[10px] font-bold text-[#5A6B62] uppercase">Active Loved One</div>
-                <div className="text-xs font-black text-[#1E5A47]">{activePatient?.name || 'Ramachandra Rao'}</div>
-                <div className="text-[10px] text-[#5A6B62] font-mono">{activePatient?.id || 'PAT-101'} • Age {activePatient?.age || 76}</div>
+                <div className="text-xs font-black text-[#1E5A47]">{activePatient?.name || 'Patient'}</div>
+                <div className="text-[10px] text-[#5A6B62] font-mono">{activePatient?.id || '--'} • Age {activePatient?.age || '--'}</div>
               </div>
 
               <nav className="space-y-1">
@@ -371,13 +357,7 @@ export function CaregiverSidebar({ children }) {
             </div>
 
             <div className="pt-3 border-t border-[#E2ECE7] space-y-2">
-              <Link
-                href="/patient"
-                onClick={() => setMobileDrawerOpen(false)}
-                className="w-full block py-2 text-center bg-[#FFF6EF] text-[#A75A24] font-bold rounded-xl text-xs"
-              >
-                Launch Senior Sanctuary
-              </Link>
+              
               <button
                 type="button"
                 onClick={() => {
