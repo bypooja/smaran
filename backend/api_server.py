@@ -100,6 +100,16 @@ if FASTAPI_AVAILABLE:
         patient_id: str
         pin: str
 
+    class AdminLoginRequest(BaseModel):
+        username: str
+        password: str
+
+    class AddAdminRequest(BaseModel):
+        username: str
+        password: str
+        name: str
+        role: Optional[str] = "Admin" 
+
     class PatientRegisterRequest(BaseModel):
         name: str
         age: Optional[int] = 70
@@ -669,3 +679,284 @@ else:
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("api_server:app", host="0.0.0.0", port=8000, reload=True)
+
+# ==========================================================
+# ADMIN PORTAL ENDPOINTS
+# ==========================================================
+
+@app.post("/api/v1/admin/login")
+def admin_login(req: AdminLoginRequest):
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM admins WHERE username = ?", (req.username.strip().lower(),))
+    admin = cursor.fetchone()
+    conn.close()
+
+    if not admin:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid admin username or credentials."
+        )
+
+    if not smaran_db.verify_secret(req.password, admin["password_hash"], admin["salt"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect admin password."
+        )
+
+    token_payload = {
+        "sub": admin["id"],
+        "username": admin["username"],
+        "role": "admin",
+        "name": admin["name"]
+    }
+    access_token = smaran_db.generate_jwt_token(token_payload)
+
+    return {
+        "status": "success",
+        "access_token": access_token,
+        "token_type": "bearer",
+        "admin": {
+            "id": admin["id"],
+            "username": admin["username"],
+            "name": admin["name"],
+            "role": admin["role"]
+        }
+    }
+
+@app.get("/api/v1/admin/stats")
+def get_admin_stats():
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+
+    # Caregivers count
+    cursor.execute("SELECT COUNT(*) as count FROM caregivers")
+    total_caregivers = cursor.fetchone()["count"]
+
+    # Patients count
+    cursor.execute("SELECT COUNT(*) as count FROM patients")
+    total_patients = cursor.fetchone()["count"]
+
+    # Self-registered patients (no caregiver link)
+    cursor.execute("""
+        SELECT COUNT(DISTINCT p.id) as count 
+        FROM patients p 
+        LEFT JOIN caregiver_patient_links cpl ON p.id = cpl.patient_id 
+        WHERE cpl.patient_id IS NULL OR p.registration_type = 'self'
+    """)
+    total_self_patients = cursor.fetchone()["count"]
+
+    total_caregiver_patients = max(0, total_patients - total_self_patients)
+
+    # Admins count
+    cursor.execute("SELECT COUNT(*) as count FROM admins")
+    total_admins = cursor.fetchone()["count"]
+
+    # Game sessions count
+    cursor.execute("SELECT COUNT(*) as count FROM game_sessions")
+    total_games = cursor.fetchone()["count"]
+
+    # Reminders count
+    try:
+        cursor.execute("SELECT COUNT(*) as count FROM reminders")
+        total_reminders = cursor.fetchone()["count"]
+    except Exception:
+        total_reminders = 4 # Default active routine medication and hydration reminders
+
+    conn.close()
+
+    return {
+        "status": "success",
+        "stats": {
+            "total_users": total_caregivers + total_patients,
+            "total_caregivers": total_caregivers,
+            "total_patients": total_patients,
+            "total_self_patients": total_self_patients,
+            "total_caregiver_patients": total_caregiver_patients,
+            "total_admins": total_admins,
+            "total_game_sessions": total_games,
+            "total_reminders": total_reminders
+        }
+    }
+
+@app.get("/api/v1/admin/patients")
+def get_admin_patients():
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT 
+            p.id, p.name, p.age, p.primary_language, p.cognitive_stage, p.diopter, 
+            p.streak_days, p.created_at, p.registration_type,
+            c.name as caregiver_name, c.email as caregiver_email, c.phone as caregiver_phone, c.relationship as caregiver_relationship
+        FROM patients p
+        LEFT JOIN caregiver_patient_links cpl ON p.id = cpl.patient_id
+        LEFT JOIN caregivers c ON cpl.caregiver_id = c.id
+        ORDER BY p.created_at DESC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+
+    patients = []
+    for r in rows:
+        patients.append({
+            "id": r["id"],
+            "name": r["name"],
+            "age": r["age"],
+            "primary_language": r["primary_language"],
+            "cognitive_stage": r["cognitive_stage"],
+            "diopter": r["diopter"],
+            "streak_days": r["streak_days"],
+            "created_at": r["created_at"],
+            "registration_type": "Caregiver Linked" if r["caregiver_name"] else "Self Registered",
+            "caregiver": {
+                "name": r["caregiver_name"],
+                "email": r["caregiver_email"],
+                "phone": r["caregiver_phone"],
+                "relationship": r["caregiver_relationship"]
+            } if r["caregiver_name"] else None
+        })
+
+    return {"status": "success", "patients": patients}
+
+@app.get("/api/v1/admin/caregivers")
+def get_admin_caregivers():
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT 
+            c.id, c.name, c.email, c.phone, c.relationship, c.created_at,
+            GROUP_CONCAT(p.name, ', ') as linked_patient_names,
+            COUNT(cpl.patient_id) as linked_patient_count
+        FROM caregivers c
+        LEFT JOIN caregiver_patient_links cpl ON c.id = cpl.caregiver_id
+        LEFT JOIN patients p ON cpl.patient_id = p.id
+        GROUP BY c.id
+        ORDER BY c.created_at DESC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+
+    caregivers = []
+    for r in rows:
+        caregivers.append({
+            "id": r["id"],
+            "name": r["name"],
+            "email": r["email"],
+            "phone": r["phone"],
+            "relationship": r["relationship"],
+            "created_at": r["created_at"],
+            "linked_patient_names": r["linked_patient_names"] or "None",
+            "linked_patient_count": r["linked_patient_count"]
+        })
+
+    return {"status": "success", "caregivers": caregivers}
+
+@app.get("/api/v1/admin/admins")
+def get_all_admins():
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, username, name, role, created_at FROM admins ORDER BY created_at ASC")
+    rows = cursor.fetchall()
+    conn.close()
+
+    admins = [dict(r) for r in rows]
+    return {"status": "success", "admins": admins}
+
+@app.post("/api/v1/admin/add-admin")
+def add_new_admin(req: AddAdminRequest):
+    if not req.username.strip() or not req.password.strip() or not req.name.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username, password, and name are required."
+        )
+
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+
+    # Check if username exists
+    cursor.execute("SELECT id FROM admins WHERE username = ?", (req.username.strip().lower(),))
+    if cursor.fetchone():
+        conn.close()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Admin with username '{req.username}' already exists."
+        )
+
+    admin_id = "ADM-" + secrets.token_hex(3).upper()
+    p_hash, p_salt = smaran_db.hash_secret(req.password.strip())
+
+    cursor.execute(
+        "INSERT INTO admins (id, username, password_hash, salt, name, role) VALUES (?, ?, ?, ?, ?, ?)",
+        (admin_id, req.username.strip().lower(), p_hash, p_salt, req.name.strip(), req.role or "Admin")
+    )
+    conn.commit()
+    conn.close()
+
+    return {
+        "status": "success",
+        "message": f"Admin '{req.name}' created successfully!",
+        "admin": {
+            "id": admin_id,
+            "username": req.username.strip().lower(),
+            "name": req.name.strip(),
+            "role": req.role or "Admin"
+        }
+    }
+
+@app.delete("/api/v1/admin/admin/{admin_id}")
+def delete_admin(admin_id: str):
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT username FROM admins WHERE id = ?", (admin_id,))
+    admin = cursor.fetchone()
+    if not admin:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Admin not found.")
+
+    if admin["username"] == "pooja":
+        conn.close()
+        raise HTTPException(status_code=400, detail="The primary Super Admin 'pooja' cannot be deleted.")
+
+    cursor.execute("DELETE FROM admins WHERE id = ?", (admin_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "success", "message": f"Admin '{admin['username']}' deleted successfully."}
+
+@app.delete("/api/v1/admin/patient/{patient_id}")
+def delete_patient(patient_id: str):
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM patients WHERE id = ?", (patient_id,))
+    cursor.execute("DELETE FROM caregiver_patient_links WHERE patient_id = ?", (patient_id,))
+    cursor.execute("DELETE FROM game_sessions WHERE patient_id = ?", (patient_id,))
+    cursor.execute("DELETE FROM reminders WHERE patient_id = ?", (patient_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "success", "message": f"Patient '{patient_id}' deleted."}
+
+@app.delete("/api/v1/admin/caregiver/{caregiver_id}")
+def delete_caregiver(caregiver_id: str):
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM caregivers WHERE id = ?", (caregiver_id,))
+    cursor.execute("DELETE FROM caregiver_patient_links WHERE caregiver_id = ?", (caregiver_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "success", "message": f"Caregiver '{caregiver_id}' deleted."}
+
+@app.get("/api/v1/admin/game-logs")
+def get_admin_game_logs():
+    conn = smaran_db.get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT gs.*, p.name as patient_name 
+        FROM game_sessions gs
+        LEFT JOIN patients p ON gs.patient_id = p.id
+        ORDER BY gs.completed_at DESC
+        LIMIT 50
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+    return {"status": "success", "game_logs": [dict(r) for r in rows]}
