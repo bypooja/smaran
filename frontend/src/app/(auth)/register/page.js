@@ -76,11 +76,11 @@ export default function RegisterPage() {
         caregiver_phone: selfCaregiverPhone.trim() || undefined,
       });
 
-      if (res && res.patient) {
+      if (res && res.success && res.data && res.data.patient) {
         setCreatedInfo({
           type: 'self',
-          patientId: res.patient.id,
-          name: res.patient.name,
+          patientId: res.data.patient.id,
+          name: res.data.patient.name,
           pin: selfPin,
         });
         toast.success('Welcome to SMARAN! Sanctuary created successfully.');
